@@ -201,4 +201,11 @@
       if (document.visibilityState === 'visible') reg.update().catch(function () {});
     });
   }).catch(function () {});
+
+  window.LolloPWA = {
+    installa: installa,
+    guida: mostraGuidaInstallazione,
+    installata: installata,
+    versione: VERSIONE
+  };
 })();

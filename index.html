@@ -181,7 +181,7 @@
                     <div>
                         <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.2</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.3</span></p>
                     </div>
                 </div>
 
@@ -190,16 +190,6 @@
                     <button id="header-add" onclick="headerAdd()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm px-3.5 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
                         <i data-lucide="plus" class="w-4 h-4"></i>
                         <span id="header-add-label">Aggiungi</span>
-                    </button>
-
-                    <button id="header-print" onclick="printList()" title="Stampa lista A4" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm px-3 py-2.5 rounded-xl transition cursor-pointer">
-                        <i data-lucide="printer" class="w-4 h-4"></i>
-                        <span class="hidden sm:inline">Stampa</span>
-                    </button>
-
-                    <button onclick="toggleTheme()" id="theme-toggle" title="Cambia tema Chiaro/Scuro" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
-                        <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
-                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
                     </button>
                     <button onclick="openAppConfig()" id="config-toggle" title="Configurazione" aria-label="Configurazione" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
                         <i data-lucide="settings" class="w-4 h-4"></i>
@@ -277,17 +267,10 @@
             </div>
         </section>
 
-        <!-- PERSONE + AZIONI STORICO -->
-        <div id="shopping-actions" class="no-print flex items-center justify-between gap-2 flex-wrap mb-4">
-            <div class="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-                <span>👥 Persone</span>
-                <div id="persons-group" class="flex bg-slate-200 dark:bg-slate-800 p-1 rounded-xl"></div>
-            </div>
-            <div class="flex items-center gap-2 text-sm">
-                <button id="btn-suggest" onclick="suggestList()" title="Imposta le quantità in base allo storico degli acquisti" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 font-semibold transition cursor-pointer">💡 Suggerisci</button>
-                <button id="btn-finish" onclick="finishShopping()" title="Registra le voci spuntate nello storico" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition cursor-pointer">✅ Concludi spesa</button>
-                <button onclick="openHistory()" title="Storico acquisti" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition cursor-pointer">📈 Storico</button>
-            </div>
+        <!-- AZIONI QUOTIDIANE -->
+        <div id="shopping-actions" class="no-print flex items-center justify-end gap-2 flex-wrap mb-4">
+            <button id="btn-suggest" onclick="suggestList()" title="Imposta le quantità in base allo storico degli acquisti" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 font-semibold transition cursor-pointer">💡 Suggerisci</button>
+            <button id="btn-finish" onclick="finishShopping()" title="Registra le voci spuntate nello storico" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition cursor-pointer">✅ Concludi spesa</button>
         </div>
 
         <!-- BARRA RICERCA, FILTRI E OPZIONI -->
@@ -317,47 +300,7 @@
                     <button onclick="setStatusFilter('done')" data-status="done" class="status-btn flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer">Presi</button>
                 </div>
             </div>
-
-            <!-- Opzioni extra e gestione lista -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                <label class="inline-flex items-center gap-2 cursor-pointer select-none text-slate-600 dark:text-slate-300">
-                    <input type="checkbox" id="move-checked-bottom" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
-                    <span>Sposta articoli presi in fondo al reparto</span>
-                </label>
-
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <button onclick="uncheckAll()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer">
-                        Deseleziona tutti
-                    </button>
-                    <button onclick="confirmAction('resetQty')" title="Nuova spesa: porta tutte le quantità a 0, il catalogo resta" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 font-medium transition cursor-pointer">
-                        Azzera quantità
-                    </button>
-                    <button onclick="exportExcel()" title="Scarica file Excel (.xlsx)" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold transition cursor-pointer flex items-center gap-1">
-                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel
-                    </button>
-                    <button onclick="exportDOCX()" title="Scarica documento Word (.docx)" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-semibold transition cursor-pointer flex items-center gap-1">
-                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> DOCX
-                    </button>
-                    <button onclick="exportPDF()" title="Scarica file PDF (.pdf)" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-950/50 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 font-semibold transition cursor-pointer flex items-center gap-1">
-                        <i data-lucide="file-down" class="w-3.5 h-3.5"></i> PDF
-                    </button>
-                    <button id="sync-btn" onclick="syncClick()" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold transition cursor-pointer">💾 Salva su file</button>
-                    <button onclick="openCloudSync()" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold cursor-pointer">☁ Drive</button>
-                    <button onclick="exportJSON()" title="Scarica backup JSON" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer flex items-center gap-1">
-                        <i data-lucide="download" class="w-3.5 h-3.5"></i> JSON
-                    </button>
-                    <label title="Carica backup JSON" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer flex items-center gap-1">
-                        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importa
-                        <input type="file" id="import-json" accept=".json" class="hidden" onchange="importJSON(event)">
-                    </label>
-                    <button onclick="confirmAction('clearAll')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-200 dark:hover:bg-white text-white dark:text-slate-900 font-semibold transition cursor-pointer">
-                        Svuota catalogo
-                    </button>
-                    <button onclick="confirmAction('resetDefault')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-400 font-medium transition cursor-pointer">
-                        Ripristina iniziale
-                    </button>
-                </div>
-            </div>
+            <input type="checkbox" id="move-checked-bottom" class="hidden" aria-hidden="true">
         </section>
 
         <!-- GRIGLIA REPARTI E ARTICOLI -->
@@ -3031,7 +2974,7 @@
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.2</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.3</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
@@ -3053,12 +2996,46 @@
             </label>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" onclick="toggleTheme(); syncAppConfig()" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">◐ Cambia tema</button>
-            <button type="button" onclick="installFromConfig()" class="px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer">📲 Installa app</button>
-            <button type="button" onclick="closeAppConfig(); openCloudSync()" class="px-4 py-3 rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 font-semibold cursor-pointer">☁ Google Drive</button>
-            <button type="button" onclick="exportJSON()" class="px-4 py-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold cursor-pointer">💾 Backup JSON</button>
-            <button type="button" onclick="location.reload()" class="px-4 py-3 rounded-xl bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200 font-semibold cursor-pointer sm:col-span-2">↻ Controlla aggiornamenti</button>
+        <div class="space-y-4">
+            <section>
+                <h3 class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Aspetto e installazione</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" onclick="toggleTheme(); syncAppConfig()" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">◐ Cambia tema</button>
+                    <button type="button" onclick="installFromConfig()" class="px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer">📲 Installa app</button>
+                    <button type="button" onclick="location.reload()" class="px-4 py-3 rounded-xl bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200 font-semibold cursor-pointer sm:col-span-2">↻ Controlla aggiornamenti</button>
+                </div>
+            </section>
+
+            <section>
+                <h3 class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Salvataggio e sincronizzazione</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button id="sync-btn" type="button" onclick="syncClick()" class="px-4 py-3 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 font-semibold cursor-pointer">💾 Salva su file</button>
+                    <button type="button" onclick="closeAppConfig(); openCloudSync()" class="px-4 py-3 rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 font-semibold cursor-pointer">☁ Google Drive</button>
+                    <button type="button" onclick="exportJSON()" class="px-4 py-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold cursor-pointer">↓ Backup JSON</button>
+                    <label class="px-4 py-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold cursor-pointer text-center">↑ Importa JSON<input type="file" id="import-json" accept=".json" class="hidden" onchange="importJSON(event)"></label>
+                </div>
+            </section>
+
+            <section>
+                <h3 class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Esporta e stampa</h3>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button type="button" onclick="closeAppConfig(); printList()" class="px-3 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">🖨 Stampa</button>
+                    <button type="button" onclick="exportExcel()" class="px-3 py-3 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 font-semibold cursor-pointer">Excel</button>
+                    <button type="button" onclick="exportDOCX()" class="px-3 py-3 rounded-xl bg-blue-100 dark:bg-blue-900/40 font-semibold cursor-pointer">DOCX</button>
+                    <button type="button" onclick="exportPDF()" class="px-3 py-3 rounded-xl bg-red-100 dark:bg-red-900/40 font-semibold cursor-pointer">PDF</button>
+                </div>
+            </section>
+
+            <section>
+                <h3 class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Lista e storico</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" onclick="closeAppConfig(); openHistory()" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">📈 Storico acquisti</button>
+                    <button type="button" onclick="uncheckAll(); syncAppConfig()" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">Deseleziona tutti</button>
+                    <button type="button" onclick="closeAppConfig(); confirmAction('resetQty')" class="px-4 py-3 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 font-semibold cursor-pointer">Azzera quantità</button>
+                    <button type="button" onclick="closeAppConfig(); confirmAction('resetDefault')" class="px-4 py-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold cursor-pointer">Ripristina iniziale</button>
+                    <button type="button" onclick="closeAppConfig(); confirmAction('clearAll')" class="px-4 py-3 rounded-xl bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 font-semibold cursor-pointer sm:col-span-2">Svuota catalogo</button>
+                </div>
+            </section>
         </div>
 
         <button type="button" onclick="saveAppConfig()" class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Salva configurazione</button>
@@ -3074,7 +3051,7 @@
         if (persone && typeof state !== 'undefined') persone.value = String(state.persons || 2);
         if (ordine && typeof state !== 'undefined') ordine.checked = state.moveCheckedToBottom !== false;
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.2';
+            el.textContent = self.VERSIONE || '6.3.3';
         });
     };
 

@@ -1,0 +1,3026 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#059669">
+<link rel="icon" type="image/png" href="icone/icona-192.png">
+<link rel="apple-touch-icon" href="icone/icona-192.png">
+<script src="versione.js"></script>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista della Spesa - Gestione & Stampa</title>
+    <!-- Tailwind CSS -->
+    <link rel="stylesheet" href="lib/tailwind.css">
+    <!-- Font Inter -->
+    <!-- Lucide Icons -->
+    <script src="lib/lucide.min.js"></script>
+    <!-- Librerie per esportazione Excel (.xlsx), PDF e DOCX -->
+    <script src="lib/xlsx.full.min.js"></script>
+    <script src="lib/html2pdf.bundle.min.js"></script>
+    <script src="lib/docx.umd.js"></script>
+    
+    <style>
+        /* Stili personalizzati e transizioni fluide */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .custom-checkbox {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Animazione toast notification */
+        @keyframes slideUp {
+            from { transform: translate(-50%, 100%); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideUp 0.25s ease-out forwards;
+        }
+
+        /* =========================================================
+           OTTIMIZZAZIONE STAMPA SU FOGLIO A4 (@media print)
+           ========================================================= */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm 12mm;
+            }
+
+            html, body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                font-size: 9.5pt !important;
+                line-height: 1.3 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+            }
+
+            /* Nascondi tutto ciò che è interattivo / schermo */
+            .no-print {
+                display: none !important;
+            }
+
+            /* Mostra intestazione dedicata alla stampa */
+            .print-only {
+                display: block !important;
+            }
+
+            /* Contenitore principale a larghezza piena */
+            #app-container {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            /* Layout compatto a 2 colonne per i reparti */
+            #categories-container {
+                display: block !important;
+                column-count: 2 !important;
+                column-gap: 18px !important;
+            }
+
+            /* Scheda reparto: evita che si spezzi a metà tra due pagine/colonne */
+            .category-card {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+                display: inline-block !important;
+                width: 100% !important;
+                margin-bottom: 10px !important;
+                border: 1px solid #cbd5e1 !important;
+                border-radius: 6px !important;
+                box-shadow: none !important;
+                background: #ffffff !important;
+                overflow: visible !important;
+            }
+
+            .category-header {
+                background-color: #f1f5f9 !important;
+                color: #0f172a !important;
+                padding: 4px 8px !important;
+                border-bottom: 1px solid #cbd5e1 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .category-header h2 {
+                font-size: 10pt !important;
+                font-weight: 700 !important;
+            }
+
+            .item-row {
+                padding: 3.5px 8px !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+                background: transparent !important;
+            }
+
+            .item-row:last-child {
+                border-bottom: none !important;
+            }
+
+            /* Quadratino stampabile per spuntare a penna */
+            .print-checkbox {
+                display: inline-flex !important;
+                align-items: center;
+                justify-content: center;
+                width: 11px !important;
+                height: 11px !important;
+                border: 1.2px solid #1e293b !important;
+                border-radius: 2px !important;
+                margin-right: 6px !important;
+                flex-shrink: 0;
+                font-size: 8pt !important;
+                font-weight: bold;
+                color: #000000 !important;
+            }
+
+            .item-checked-text {
+                text-decoration: line-through !important;
+                color: #64748b !important;
+            }
+
+            .item-qty-badge {
+                border: 1px solid #94a3b8 !important;
+                background: #f8fafc !important;
+                color: #0f172a !important;
+                padding: 0 5px !important;
+                font-size: 8.5pt !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24 print:pb-0">
+
+    <!-- INTESTAZIONE VISIBILE SOLO IN STAMPA A4 -->
+    <div class="print-only hidden mb-3 pb-2 border-b-2 border-slate-800">
+        <div class="flex justify-between items-end">
+            <div>
+                <h1 class="text-xl font-extrabold tracking-tight text-slate-900">LISTA DELLA SPESA</h1>
+                <p class="text-xs text-slate-600" id="print-summary-text">46 articoli organizzati per reparto</p>
+            </div>
+            <div class="text-right">
+                <p class="text-xs font-semibold text-slate-800" id="print-date"></p>
+                <p class="text-[10px] text-slate-500">Spunta i quadratini durante la spesa</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER PRINCIPALE (SCHERMO) -->
+    <header class="no-print sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 py-3">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
+                        <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
+                    </div>
+                </div>
+
+                <!-- Pulsanti Azione Rapida Header -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="header-add" onclick="headerAdd()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm px-3.5 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span id="header-add-label">Aggiungi</span>
+                    </button>
+
+                    <button id="header-print" onclick="printList()" title="Stampa lista A4" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm px-3 py-2.5 rounded-xl transition cursor-pointer">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Stampa</span>
+                    </button>
+
+                    <button onclick="toggleTheme()" id="theme-toggle" title="Cambia tema Chiaro/Scuro" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
+                        <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra Avanzamento Spesa -->
+            <div id="shopping-progress" class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex items-center justify-between text-xs font-medium mb-1.5">
+                    <div class="flex items-center gap-3">
+                        <span class="text-slate-600 dark:text-slate-400">Totali: <strong id="stat-total" class="text-slate-900 dark:text-white">0</strong></span>
+                        <span class="text-emerald-600 dark:text-emerald-400">Presi: <strong id="stat-checked">0</strong></span>
+                        <span class="text-amber-600 dark:text-amber-400">Rimanenti: <strong id="stat-remaining">0</strong></span>
+                    </div>
+                    <span id="stat-percent" class="font-bold text-emerald-600 dark:text-emerald-400">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-emerald-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENITORE PRINCIPALE -->
+    <main id="app-container" class="max-w-5xl mx-auto px-4 pt-4">
+
+        <!-- MODALITÀ: COMPILA / SPESA / MENU GIORNALIERO -->
+        <div class="no-print flex bg-slate-200 dark:bg-slate-800 p-1 rounded-2xl mb-4">
+            <button id="mode-compila" onclick="setMode('compila')">✏️ Compila</button>
+            <button id="mode-spesa" onclick="setMode('spesa')">🛒 Spesa</button>
+            <button id="mode-menu" onclick="setMode('menu')">🍽️ Menu</button>
+        </div>
+
+        <!-- MENU GIORNALIERO -->
+        <section id="menu-view" class="hidden no-print space-y-4">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                        <h2 class="text-lg font-bold">Menu giornaliero</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Organizza i pasti per una o più persone.</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button onclick="changeMenuDate(-1)" aria-label="Giorno precedente" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold cursor-pointer">←</button>
+                        <input type="date" id="menu-date" onchange="setMenuDate(this.value)" class="px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
+                        <button onclick="changeMenuDate(1)" aria-label="Giorno successivo" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold cursor-pointer">→</button>
+                        <button onclick="goMenuToday()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold cursor-pointer">Oggi</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div id="menu-people-list" class="flex items-center gap-2 flex-wrap"></div>
+                    <button onclick="openPersonModal()" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-sm font-semibold cursor-pointer">+ Persona</button>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Le diete sono promemoria inseriti dall'utente: il programma non verifica valori nutrizionali, allergeni o compatibilità mediche.</p>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h3 id="menu-day-title" class="text-base font-bold">Pasti del giorno</h3>
+                <div class="flex items-center gap-1.5 flex-wrap text-sm">
+                    <button onclick="openCloudSync()" class="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold cursor-pointer">☁ Drive</button>
+                    <button onclick="openAiMenu()" class="px-3 py-2 rounded-xl bg-violet-100 hover:bg-violet-200 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200 font-semibold cursor-pointer">✨ Ingredienti AI</button>
+                    <button onclick="addDayIngredientsToShopping()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-semibold cursor-pointer">🛒 Ingredienti nella spesa</button>
+                    <button onclick="exportMenuData()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold cursor-pointer">Esporta menu</button>
+                    <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold cursor-pointer">Importa menu<input type="file" accept=".json" class="hidden" onchange="importMenuData(event)"></label>
+                    <button onclick="openMealModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer">+ Pasto</button>
+                </div>
+            </div>
+
+            <div id="menu-meals-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            <div id="menu-empty" class="hidden text-center py-14 px-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <h3 class="text-base font-bold">Nessun pasto inserito</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Aggiungi colazione, pranzo, cena o uno spuntino per questa data.</p>
+                <button onclick="openMealModal()" class="mt-4 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl cursor-pointer">Aggiungi il primo pasto</button>
+            </div>
+        </section>
+
+        <!-- PERSONE + AZIONI STORICO -->
+        <div id="shopping-actions" class="no-print flex items-center justify-between gap-2 flex-wrap mb-4">
+            <div class="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <span>👥 Persone</span>
+                <div id="persons-group" class="flex bg-slate-200 dark:bg-slate-800 p-1 rounded-xl"></div>
+            </div>
+            <div class="flex items-center gap-2 text-sm">
+                <button id="btn-suggest" onclick="suggestList()" title="Imposta le quantità in base allo storico degli acquisti" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 font-semibold transition cursor-pointer">💡 Suggerisci</button>
+                <button id="btn-finish" onclick="finishShopping()" title="Registra le voci spuntate nello storico" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition cursor-pointer">✅ Concludi spesa</button>
+                <button onclick="openHistory()" title="Storico acquisti" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition cursor-pointer">📈 Storico</button>
+            </div>
+        </div>
+
+        <!-- BARRA RICERCA, FILTRI E OPZIONI -->
+        <section id="shopping-controls" class="no-print bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/80 dark:border-slate-800 mb-5 space-y-3">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                <!-- Campo Ricerca -->
+                <div class="relative md:col-span-5">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" placeholder="Cerca prodotto o note..." 
+                        class="w-full pl-10 pr-9 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Filtro Reparto -->
+                <div class="md:col-span-4">
+                    <select id="category-filter" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition cursor-pointer">
+                        <option value="ALL">Tutti i reparti</option>
+                    </select>
+                </div>
+
+                <!-- Filtro Stato -->
+                <div class="md:col-span-3 flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                    <button onclick="setStatusFilter('all')" data-status="all" class="status-btn flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer">Tutti</button>
+                    <button onclick="setStatusFilter('todo')" data-status="todo" class="status-btn flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer">Da prendere</button>
+                    <button onclick="setStatusFilter('done')" data-status="done" class="status-btn flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer">Presi</button>
+                </div>
+            </div>
+
+            <!-- Opzioni extra e gestione lista -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none text-slate-600 dark:text-slate-300">
+                    <input type="checkbox" id="move-checked-bottom" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+                    <span>Sposta articoli presi in fondo al reparto</span>
+                </label>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="uncheckAll()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer">
+                        Deseleziona tutti
+                    </button>
+                    <button onclick="confirmAction('resetQty')" title="Nuova spesa: porta tutte le quantità a 0, il catalogo resta" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 font-medium transition cursor-pointer">
+                        Azzera quantità
+                    </button>
+                    <button onclick="exportExcel()" title="Scarica file Excel (.xlsx)" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold transition cursor-pointer flex items-center gap-1">
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel
+                    </button>
+                    <button onclick="exportDOCX()" title="Scarica documento Word (.docx)" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-semibold transition cursor-pointer flex items-center gap-1">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> DOCX
+                    </button>
+                    <button onclick="exportPDF()" title="Scarica file PDF (.pdf)" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-950/50 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 font-semibold transition cursor-pointer flex items-center gap-1">
+                        <i data-lucide="file-down" class="w-3.5 h-3.5"></i> PDF
+                    </button>
+                    <button id="sync-btn" onclick="syncClick()" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold transition cursor-pointer">💾 Salva su file</button>
+                    <button onclick="openCloudSync()" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold cursor-pointer">☁ Drive</button>
+                    <button onclick="exportJSON()" title="Scarica backup JSON" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer flex items-center gap-1">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> JSON
+                    </button>
+                    <label title="Carica backup JSON" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer flex items-center gap-1">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importa
+                        <input type="file" id="import-json" accept=".json" class="hidden" onchange="importJSON(event)">
+                    </label>
+                    <button onclick="confirmAction('clearAll')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-200 dark:hover:bg-white text-white dark:text-slate-900 font-semibold transition cursor-pointer">
+                        Svuota catalogo
+                    </button>
+                    <button onclick="confirmAction('resetDefault')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-400 font-medium transition cursor-pointer">
+                        Ripristina iniziale
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- GRIGLIA REPARTI E ARTICOLI -->
+        <div id="categories-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Popolato dinamicamente via JS -->
+        </div>
+
+        <!-- STATO VUOTO -->
+        <div id="empty-state" class="hidden no-print text-center py-14 px-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div class="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="search-x" class="w-7 h-7"></i>
+            </div>
+            <h3 id="empty-title" class="text-base font-bold text-slate-800 dark:text-slate-200">Nessun articolo trovato</h3>
+            <p id="empty-text" class="text-sm text-slate-500 dark:text-slate-400 mt-1">Prova a modificare i filtri di ricerca o aggiungi un nuovo prodotto alla lista.</p>
+            <button id="empty-btn" onclick="resetFilters()" class="mt-4 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition cursor-pointer">
+                Mostra tutti gli articoli
+            </button>
+        </div>
+
+    </main>
+
+    <footer class="no-print text-center text-xs text-slate-400 dark:text-slate-500 py-6">by Lollo ®2026</footer>
+
+    <div id="cloud-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-xl p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-bold">Sincronizza Google Drive</h3><button onclick="closeCloudSync()" aria-label="Chiudi" class="p-2 cursor-pointer">✕</button></div>
+            <p class="text-sm text-slate-600 dark:text-slate-300">Disponibile nella PWA aperta in Chrome o Edge. Salva lista, storico, menu e profili nella cartella dati dell’app su Drive.</p>
+            <label class="block text-sm">Client ID OAuth Google (tipo applicazione Web)
+                <input id="drive-client-id" autocomplete="off" placeholder="...apps.googleusercontent.com" class="block w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-800 dark:border-slate-700">
+            </label>
+            <p class="text-xs text-slate-500">Abilita Drive API e configura l’origine HTTPS del sito come origine JavaScript autorizzata. Il Client ID non è una password.</p>
+            <div class="flex gap-2 flex-wrap">
+                <button onclick="connectCloudDrive()" class="px-3 py-2 bg-sky-600 text-white rounded-lg cursor-pointer">Collega Drive</button>
+                <button onclick="syncCloudDrive()" class="px-3 py-2 bg-emerald-600 text-white rounded-lg cursor-pointer">Sincronizza ora</button>
+                <button onclick="disconnectCloudDrive()" class="px-3 py-2 bg-slate-100 dark:bg-slate-800 rounded-lg cursor-pointer">Disconnetti</button>
+                <button onclick="restoreCloudRecovery()" class="px-3 py-2 bg-amber-100 dark:bg-amber-900/40 rounded-lg cursor-pointer">Ripristina copia precedente</button>
+            </div>
+            <p id="cloud-status" role="status" class="text-sm text-slate-600 dark:text-slate-300">Non collegato.</p>
+            <p class="text-xs text-amber-700 dark:text-amber-300">Al primo collegamento o se entrambi i dispositivi hanno modifiche, scegli quale copia conservare. Esporta un backup prima di sostituire i dati.</p>
+        </div>
+    </div>
+
+    <div id="ai-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-xl p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-bold">Ingredienti e quantità con AI</h3><button onclick="closeAiMenu()" aria-label="Chiudi" class="p-2 cursor-pointer">✕</button></div>
+            <p class="text-sm">Seleziona un pasto del giorno. L’AI propone ingredienti da controllare e modificare prima di salvarli.</p>
+            <select id="ai-meal" class="w-full px-3 py-2 rounded-lg border dark:bg-slate-800 dark:border-slate-700"></select>
+            <label class="block text-sm">Chiave personale Gemini API
+                <input id="ai-api-key" type="password" autocomplete="off" placeholder="Inserisci per questa richiesta" class="block w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-800 dark:border-slate-700">
+            </label>
+            <label class="flex items-start gap-2 text-sm"><input id="ai-send-notes" type="checkbox" class="mt-1"><span>Invia anche note del pasto e delle diete (possono contenere dati sensibili)</span></label>
+            <p class="text-xs text-slate-500">La chiave non viene salvata né inclusa nei backup. Inviamo titolo del pasto e tipi di dieta; le note solo se selezioni la casella. Nel piano gratuito Google può usare i contenuti per migliorare i prodotti.</p>
+            <button onclick="suggestMealIngredientsAI()" class="px-3 py-2 bg-violet-600 text-white rounded-lg cursor-pointer">Genera proposta</button>
+            <p id="ai-status" role="status" class="text-sm text-slate-600 dark:text-slate-300"></p>
+            <label class="block text-sm">Proposta modificabile: prodotto | quantità | reparto
+                <textarea id="ai-preview" rows="7" placeholder="Nessuna proposta" class="block w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-800 dark:border-slate-700"></textarea>
+            </label>
+            <button onclick="applyAiIngredients()" class="px-3 py-2 bg-emerald-600 text-white rounded-lg cursor-pointer">Salva ingredienti nel pasto</button>
+            <p class="text-xs text-amber-700 dark:text-amber-300">Per allergie o diete cliniche verifica ingredienti e porzioni con un professionista: l’AI può sbagliare.</p>
+        </div>
+    </div>
+
+    <!-- MODALE AGGIUNGI / MODIFICA ARTICOLO -->
+    <div id="item-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+                <h3 id="modal-title" class="text-lg font-bold">Aggiungi Prodotto</h3>
+                <button onclick="closeItemModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="item-form" onsubmit="saveItemForm(event)" class="p-5 space-y-4">
+                <input type="hidden" id="edit-item-id">
+
+                <!-- Reparto -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Reparto</label>
+                    <select id="form-category" onchange="handleCategorySelectChange()" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <!-- Popolato via JS -->
+                    </select>
+                </div>
+
+                <!-- Nuovo reparto personalizzato -->
+                <div id="custom-category-wrapper" class="hidden">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Nome Nuovo Reparto</label>
+                    <input type="text" id="form-custom-category" placeholder="Es. Surgelati, Pesce, Cura Persona..." 
+                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <!-- Nome Prodotto -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Prodotto *</label>
+                    <input type="text" id="form-name" required placeholder="Es. Pane integrale" 
+                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <!-- Quantità -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Quantità</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="form-qty" placeholder="Es. 2, 500 g, q.b. (0 = fuori lista)" value="1"
+                            class="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <div class="flex gap-1">
+                            <button type="button" onclick="setQuickQty('0')" class="px-2.5 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl cursor-pointer">0</button>
+                            <button type="button" onclick="setQuickQty('1')" class="px-2.5 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl cursor-pointer">1</button>
+                            <button type="button" onclick="setQuickQty('2')" class="px-2.5 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl cursor-pointer">2</button>
+                            <button type="button" onclick="setQuickQty('q.b.')" class="px-2.5 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl cursor-pointer">q.b.</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Note -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Note (facoltative)</label>
+                    <input type="text" id="form-notes" placeholder="Es. Senza lattosio, offerta, marca..." 
+                        class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeItemModal()" class="px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer">
+                        Annulla
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition cursor-pointer">
+                        Salva Prodotto
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODALE PERSONA / DIETA -->
+    <div id="person-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+                <h3 id="person-modal-title" class="text-lg font-bold">Aggiungi persona</h3>
+                <button onclick="closePersonModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="savePersonForm(event)" class="p-5 space-y-4">
+                <input type="hidden" id="person-edit-id">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Nome *</label>
+                    <input type="text" id="person-name" required placeholder="Es. Lorenzo" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Dieta</label>
+                    <select id="person-diet" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
+                        <option>Nessuna</option><option>Vegetariana</option><option>Vegana</option><option>Senza glutine</option><option>Senza lattosio</option><option>Ipocalorica</option><option>Chetogenica</option><option>Personalizzata</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Note alimentari</label>
+                    <textarea id="person-diet-notes" rows="3" placeholder="Es. allergie, intolleranze, alimenti esclusi..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"></textarea>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2">
+                    <button type="button" id="person-delete-btn" onclick="deleteCurrentPerson()" class="hidden px-4 py-2.5 text-sm font-medium text-rose-600 bg-rose-50 dark:bg-rose-950/50 rounded-xl cursor-pointer">Elimina</button>
+                    <div class="flex items-center justify-end gap-2 flex-1">
+                        <button type="button" onclick="closePersonModal()" class="px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 rounded-xl cursor-pointer">Annulla</button>
+                        <button type="submit" class="px-5 py-2.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer">Salva persona</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODALE PASTO -->
+    <div id="meal-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+                <h3 id="meal-modal-title" class="text-lg font-bold">Aggiungi pasto</h3>
+                <button onclick="closeMealModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="saveMealForm(event)" class="p-5 space-y-4">
+                <input type="hidden" id="meal-edit-id">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Tipo di pasto</label>
+                    <select id="meal-type" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
+                        <option>Colazione</option><option>Spuntino mattina</option><option>Pranzo</option><option>Spuntino pomeriggio</option><option>Cena</option><option>Altro</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Piatto o menu *</label>
+                    <input type="text" id="meal-title" required placeholder="Es. Pasta al pomodoro e insalata" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Per chi</label>
+                    <div id="meal-people-options" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Note</label>
+                    <textarea id="meal-notes" rows="2" placeholder="Es. preparare prima, porzione diversa..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Ingredienti per la spesa</label>
+                    <textarea id="meal-ingredients" rows="5" placeholder="Un ingrediente per riga:\nPomodori | 4 | Ortofrutta\nPasta | 200 g | Dispensa e Condimenti" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"></textarea>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Formato: prodotto | quantità | reparto. Quantità e reparto sono facoltativi.</p>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2">
+                    <button type="button" id="meal-delete-btn" onclick="deleteCurrentMeal()" class="hidden px-4 py-2.5 text-sm font-medium text-rose-600 bg-rose-50 dark:bg-rose-950/50 rounded-xl cursor-pointer">Elimina</button>
+                    <div class="flex items-center justify-end gap-2 flex-1">
+                        <button type="button" onclick="closeMealModal()" class="px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 rounded-xl cursor-pointer">Annulla</button>
+                        <button type="submit" class="px-5 py-2.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer">Salva pasto</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODALE STORICO ACQUISTI -->
+    <div id="history-modal" class="no-print fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col max-h-[85vh]">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-base font-bold">📈 Storico acquisti</h3>
+                <button onclick="closeHistory()" aria-label="Chiudi" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">✕</button>
+            </div>
+            <p id="history-summary" class="text-xs text-slate-500 dark:text-slate-400 mb-3"></p>
+            <div id="history-list" class="overflow-y-auto flex-1 -mx-1 px-1 space-y-1.5 text-sm"></div>
+            <div class="flex flex-wrap gap-2 mt-4 text-xs">
+                <button onclick="exportHistory()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium cursor-pointer">⬇ Esporta storico</button>
+                <label class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium cursor-pointer">⬆ Importa storico<input type="file" accept=".json" class="hidden" onchange="importHistory(event)"></label>
+                <button onclick="clearHistory()" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 font-medium cursor-pointer">Cancella storico</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE DI CONFERMA PERSONALIZZATO (Sostituisce window.confirm) -->
+    <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-5">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirm-title" class="text-base font-bold">Conferma operazione</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600 dark:text-slate-300 mb-5"></p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer">
+                    Annulla
+                </button>
+                <button id="confirm-alt-btn" class="hidden px-4 py-2 text-sm font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-xl transition cursor-pointer"></button>
+                <button id="confirm-execute-btn" class="px-4 py-2 text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-sm transition cursor-pointer">
+                    Conferma
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICA -->
+    <div id="toast" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-2.5 rounded-full shadow-lg text-sm font-medium">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
+        <span id="toast-message">Operazione completata</span>
+    </div>
+
+    <script>
+        /**
+         * DATI INIZIALI: Catalogo di partenza (quantità tutte a 0)
+         */
+        const INITIAL_CATEGORIES_ORDER = [
+            "Ortofrutta",
+            "Macelleria e Salumi",
+            "Latticini, Uova e Freschi",
+            "Pesce e Surgelati",
+            "Dispensa e Condimenti",
+            "Farine e Panificati",
+            "Colazione e Dolci",
+            "Bevande",
+            "Casa e Pulizia",
+            "Igiene Persona"
+        ];
+
+        const CATEGORY_ICONS = {
+            "Ortofrutta": "carrot",
+            "Macelleria e Salumi": "beef",
+            "Latticini, Uova e Freschi": "milk",
+            "Dispensa e Condimenti": "utensils",
+            "Farine e Panificati": "wheat",
+            "Colazione e Dolci": "croissant",
+            "Bevande": "cup-soda",
+            "Casa e Pulizia": "sparkles",
+            "Pesce e Surgelati": "fish",
+            "Igiene Persona": "droplets"
+        };
+
+        const INITIAL_ITEMS = [
+            // 1. Ortofrutta (10)
+            { id: "item-1", category: "Ortofrutta", name: "Zucchine", qty: "0", notes: "", checked: false },
+            { id: "item-2", category: "Ortofrutta", name: "Banane", qty: "0", notes: "", checked: false },
+            { id: "item-3", category: "Ortofrutta", name: "Pere", qty: "0", notes: "", checked: false },
+            { id: "item-4", category: "Ortofrutta", name: "Aglio", qty: "0", notes: "", checked: false },
+            { id: "item-5", category: "Ortofrutta", name: "Finocchi", qty: "0", notes: "", checked: false },
+            { id: "item-6", category: "Ortofrutta", name: "Patate", qty: "0", notes: "", checked: false },
+            { id: "item-7", category: "Ortofrutta", name: "Pomodorini", qty: "0", notes: "", checked: false },
+            { id: "item-8", category: "Ortofrutta", name: "Rucola", qty: "0", notes: "", checked: false },
+            { id: "item-9", category: "Ortofrutta", name: "Insalata Iceberg", qty: "0", notes: "", checked: false },
+            { id: "item-10", category: "Dispensa e Condimenti", name: "Mandorle", qty: "0", notes: "Frutta secca", checked: false },
+
+            // 2. Macelleria e Salumi (5)
+            { id: "item-11", category: "Macelleria e Salumi", name: "Hamburger", qty: "0", notes: "", checked: false },
+            { id: "item-12", category: "Macelleria e Salumi", name: "Tacchino", qty: "0", notes: "", checked: false },
+            { id: "item-13", category: "Macelleria e Salumi", name: "Salsiccia", qty: "0", notes: "", checked: false },
+            { id: "item-14", category: "Macelleria e Salumi", name: "Speck", qty: "0", notes: "", checked: false },
+            { id: "item-15", category: "Macelleria e Salumi", name: "Prosciutto a cubetti", qty: "0", notes: "", checked: false },
+
+            // 3. Latticini, Uova e Freschi (6)
+            { id: "item-16", category: "Latticini, Uova e Freschi", name: "Yogurt greco", qty: "0", notes: "", checked: false },
+            { id: "item-17", category: "Latticini, Uova e Freschi", name: "Yogurt misti", qty: "0", notes: "", checked: false },
+            { id: "item-18", category: "Latticini, Uova e Freschi", name: "Latte", qty: "0", notes: "", checked: false },
+            { id: "item-19", category: "Latticini, Uova e Freschi", name: "Uova", qty: "0", notes: "", checked: false },
+            { id: "item-20", category: "Latticini, Uova e Freschi", name: "Albume", qty: "0", notes: "", checked: false },
+            { id: "item-21", category: "Latticini, Uova e Freschi", name: "Panna cotta", qty: "0", notes: "", checked: false },
+
+            // 4. Dispensa e Condimenti (7)
+            { id: "item-22", category: "Dispensa e Condimenti", name: "Passata di pomodoro", qty: "0", notes: "", checked: false },
+            { id: "item-23", category: "Dispensa e Condimenti", name: "Bucatini", qty: "0", notes: "", checked: false },
+            { id: "item-24", category: "Dispensa e Condimenti", name: "Fagioli borlotti", qty: "0", notes: "", checked: false },
+            { id: "item-25", category: "Dispensa e Condimenti", name: "Fagioli cannellini", qty: "0", notes: "", checked: false },
+            { id: "item-26", category: "Dispensa e Condimenti", name: "Olio", qty: "0", notes: "", checked: false },
+            { id: "item-27", category: "Dispensa e Condimenti", name: "Salsa di soia", qty: "0", notes: "", checked: false },
+            { id: "item-28", category: "Dispensa e Condimenti", name: "Noce moscata", qty: "0", notes: "", checked: false },
+
+            // 5. Farine e Panificati (5)
+            { id: "item-29", category: "Farine e Panificati", name: "Farina di semola", qty: "0", notes: "", checked: false },
+            { id: "item-30", category: "Farine e Panificati", name: "Farina Manitoba", qty: "0", notes: "", checked: false },
+            { id: "item-31", category: "Farine e Panificati", name: "Lievito", qty: "0", notes: "", checked: false },
+            { id: "item-32", category: "Farine e Panificati", name: "Cracker integrali", qty: "0", notes: "", checked: false },
+            { id: "item-33", category: "Farine e Panificati", name: "Grissini", qty: "0", notes: "", checked: false },
+
+            // 6. Colazione e Dolci (10)
+            { id: "item-34", category: "Colazione e Dolci", name: "Marmellata ai mirtilli", qty: "0", notes: "Parte delle 2 marmellate", checked: false },
+            { id: "item-35", category: "Colazione e Dolci", name: "Marmellata ai frutti di bosco", qty: "0", notes: "Parte delle 2 marmellate", checked: false },
+            { id: "item-36", category: "Colazione e Dolci", name: "Miele", qty: "0", notes: "", checked: false },
+            { id: "item-37", category: "Colazione e Dolci", name: "Fette biscottate", qty: "0", notes: "", checked: false },
+            { id: "item-38", category: "Colazione e Dolci", name: "Avena", qty: "0", notes: "", checked: false },
+            { id: "item-39", category: "Colazione e Dolci", name: "Biscotti Abbi", qty: "0", notes: "", checked: false },
+            { id: "item-40", category: "Colazione e Dolci", name: "Cioccolato fondente 70%", qty: "0", notes: "", checked: false },
+            { id: "item-41", category: "Colazione e Dolci", name: "Caramelle alla menta", qty: "0", notes: "", checked: false },
+            { id: "item-42", category: "Colazione e Dolci", name: "Caffè", qty: "0", notes: "", checked: false },
+            { id: "item-43", category: "Colazione e Dolci", name: "Camomilla", qty: "0", notes: "", checked: false },
+
+            // 7. Bevande (1)
+            { id: "item-44", category: "Bevande", name: "Acqua", qty: "0", notes: "", checked: false },
+
+            // 8. Casa e Pulizia (2)
+            { id: "item-45", category: "Casa e Pulizia", name: "Detersivo lavatrice", qty: "0", notes: "", checked: false },
+            { id: "item-46", category: "Casa e Pulizia", name: "Fiammiferi", qty: "0", notes: "", checked: false },
+
+            // Catalogo esteso (spesa settimanale tipo)
+            { id: "item-47", category: "Ortofrutta", name: "Mele", qty: "0", notes: "", checked: false },
+            { id: "item-48", category: "Ortofrutta", name: "Arance", qty: "0", notes: "", checked: false },
+            { id: "item-49", category: "Ortofrutta", name: "Mandarini", qty: "0", notes: "", checked: false },
+            { id: "item-50", category: "Ortofrutta", name: "Limoni", qty: "0", notes: "", checked: false },
+            { id: "item-51", category: "Ortofrutta", name: "Kiwi", qty: "0", notes: "", checked: false },
+            { id: "item-52", category: "Ortofrutta", name: "Uva", qty: "0", notes: "", checked: false },
+            { id: "item-53", category: "Ortofrutta", name: "Fragole", qty: "0", notes: "", checked: false },
+            { id: "item-54", category: "Ortofrutta", name: "Pesche", qty: "0", notes: "", checked: false },
+            { id: "item-55", category: "Ortofrutta", name: "Ananas", qty: "0", notes: "", checked: false },
+            { id: "item-56", category: "Ortofrutta", name: "Avocado", qty: "0", notes: "", checked: false },
+            { id: "item-57", category: "Ortofrutta", name: "Carote", qty: "0", notes: "", checked: false },
+            { id: "item-58", category: "Ortofrutta", name: "Cipolle", qty: "0", notes: "", checked: false },
+            { id: "item-59", category: "Ortofrutta", name: "Cipolle rosse", qty: "0", notes: "", checked: false },
+            { id: "item-60", category: "Ortofrutta", name: "Porri", qty: "0", notes: "", checked: false },
+            { id: "item-61", category: "Ortofrutta", name: "Sedano", qty: "0", notes: "", checked: false },
+            { id: "item-62", category: "Ortofrutta", name: "Zucca", qty: "0", notes: "", checked: false },
+            { id: "item-63", category: "Ortofrutta", name: "Melanzane", qty: "0", notes: "", checked: false },
+            { id: "item-64", category: "Ortofrutta", name: "Peperoni", qty: "0", notes: "", checked: false },
+            { id: "item-65", category: "Ortofrutta", name: "Cetrioli", qty: "0", notes: "", checked: false },
+            { id: "item-66", category: "Ortofrutta", name: "Pomodori da insalata", qty: "0", notes: "", checked: false },
+            { id: "item-67", category: "Ortofrutta", name: "Pomodori ramati", qty: "0", notes: "", checked: false },
+            { id: "item-68", category: "Ortofrutta", name: "Spinaci", qty: "0", notes: "", checked: false },
+            { id: "item-69", category: "Ortofrutta", name: "Lattuga", qty: "0", notes: "", checked: false },
+            { id: "item-70", category: "Ortofrutta", name: "Radicchio", qty: "0", notes: "", checked: false },
+            { id: "item-71", category: "Ortofrutta", name: "Broccoli", qty: "0", notes: "", checked: false },
+            { id: "item-72", category: "Ortofrutta", name: "Cavolfiore", qty: "0", notes: "", checked: false },
+            { id: "item-73", category: "Ortofrutta", name: "Cavolo", qty: "0", notes: "", checked: false },
+            { id: "item-74", category: "Ortofrutta", name: "Funghi champignon", qty: "0", notes: "", checked: false },
+            { id: "item-75", category: "Ortofrutta", name: "Fagiolini", qty: "0", notes: "", checked: false },
+            { id: "item-76", category: "Ortofrutta", name: "Piselli freschi", qty: "0", notes: "", checked: false },
+            { id: "item-77", category: "Ortofrutta", name: "Prezzemolo", qty: "0", notes: "", checked: false },
+            { id: "item-78", category: "Ortofrutta", name: "Basilico", qty: "0", notes: "", checked: false },
+            { id: "item-79", category: "Ortofrutta", name: "Rosmarino", qty: "0", notes: "", checked: false },
+            { id: "item-80", category: "Ortofrutta", name: "Salvia", qty: "0", notes: "", checked: false },
+            { id: "item-81", category: "Ortofrutta", name: "Zenzero", qty: "0", notes: "", checked: false },
+            { id: "item-82", category: "Ortofrutta", name: "Peperoncino", qty: "0", notes: "", checked: false },
+            { id: "item-83", category: "Ortofrutta", name: "Insalata mista in busta", qty: "0", notes: "", checked: false },
+            { id: "item-84", category: "Ortofrutta", name: "Frutta secca mista", qty: "0", notes: "", checked: false },
+            { id: "item-85", category: "Ortofrutta", name: "Noci", qty: "0", notes: "", checked: false },
+            { id: "item-86", category: "Ortofrutta", name: "Nocciole", qty: "0", notes: "", checked: false },
+            { id: "item-87", category: "Ortofrutta", name: "Pistacchi", qty: "0", notes: "", checked: false },
+            { id: "item-88", category: "Ortofrutta", name: "Uvetta", qty: "0", notes: "", checked: false },
+            { id: "item-89", category: "Macelleria e Salumi", name: "Petto di pollo", qty: "0", notes: "", checked: false },
+            { id: "item-90", category: "Macelleria e Salumi", name: "Cosce di pollo", qty: "0", notes: "", checked: false },
+            { id: "item-91", category: "Macelleria e Salumi", name: "Pollo intero", qty: "0", notes: "", checked: false },
+            { id: "item-92", category: "Macelleria e Salumi", name: "Fesa di tacchino", qty: "0", notes: "", checked: false },
+            { id: "item-93", category: "Macelleria e Salumi", name: "Macinato di manzo", qty: "0", notes: "", checked: false },
+            { id: "item-94", category: "Macelleria e Salumi", name: "Bistecche di manzo", qty: "0", notes: "", checked: false },
+            { id: "item-95", category: "Macelleria e Salumi", name: "Fettine di vitello", qty: "0", notes: "", checked: false },
+            { id: "item-96", category: "Macelleria e Salumi", name: "Arrosto di maiale", qty: "0", notes: "", checked: false },
+            { id: "item-97", category: "Macelleria e Salumi", name: "Braciole di maiale", qty: "0", notes: "", checked: false },
+            { id: "item-98", category: "Macelleria e Salumi", name: "Costine", qty: "0", notes: "", checked: false },
+            { id: "item-99", category: "Macelleria e Salumi", name: "Würstel", qty: "0", notes: "", checked: false },
+            { id: "item-100", category: "Macelleria e Salumi", name: "Prosciutto cotto", qty: "0", notes: "", checked: false },
+            { id: "item-101", category: "Macelleria e Salumi", name: "Prosciutto crudo", qty: "0", notes: "", checked: false },
+            { id: "item-102", category: "Macelleria e Salumi", name: "Mortadella", qty: "0", notes: "", checked: false },
+            { id: "item-103", category: "Macelleria e Salumi", name: "Bresaola", qty: "0", notes: "", checked: false },
+            { id: "item-104", category: "Macelleria e Salumi", name: "Salame", qty: "0", notes: "", checked: false },
+            { id: "item-105", category: "Macelleria e Salumi", name: "Pancetta", qty: "0", notes: "", checked: false },
+            { id: "item-106", category: "Macelleria e Salumi", name: "Guanciale", qty: "0", notes: "", checked: false },
+            { id: "item-107", category: "Macelleria e Salumi", name: "Affettato di tacchino", qty: "0", notes: "", checked: false },
+            { id: "item-108", category: "Latticini, Uova e Freschi", name: "Latte senza lattosio", qty: "0", notes: "", checked: false },
+            { id: "item-109", category: "Latticini, Uova e Freschi", name: "Latte di soia", qty: "0", notes: "", checked: false },
+            { id: "item-110", category: "Latticini, Uova e Freschi", name: "Latte di avena", qty: "0", notes: "", checked: false },
+            { id: "item-111", category: "Latticini, Uova e Freschi", name: "Burro", qty: "0", notes: "", checked: false },
+            { id: "item-112", category: "Latticini, Uova e Freschi", name: "Panna da cucina", qty: "0", notes: "", checked: false },
+            { id: "item-113", category: "Latticini, Uova e Freschi", name: "Panna montata", qty: "0", notes: "", checked: false },
+            { id: "item-114", category: "Latticini, Uova e Freschi", name: "Mozzarella", qty: "0", notes: "", checked: false },
+            { id: "item-115", category: "Latticini, Uova e Freschi", name: "Mozzarelline", qty: "0", notes: "", checked: false },
+            { id: "item-116", category: "Latticini, Uova e Freschi", name: "Burrata", qty: "0", notes: "", checked: false },
+            { id: "item-117", category: "Latticini, Uova e Freschi", name: "Ricotta", qty: "0", notes: "", checked: false },
+            { id: "item-118", category: "Latticini, Uova e Freschi", name: "Mascarpone", qty: "0", notes: "", checked: false },
+            { id: "item-119", category: "Latticini, Uova e Freschi", name: "Parmigiano Reggiano", qty: "0", notes: "", checked: false },
+            { id: "item-120", category: "Latticini, Uova e Freschi", name: "Grana Padano", qty: "0", notes: "", checked: false },
+            { id: "item-121", category: "Latticini, Uova e Freschi", name: "Pecorino", qty: "0", notes: "", checked: false },
+            { id: "item-122", category: "Latticini, Uova e Freschi", name: "Provola", qty: "0", notes: "", checked: false },
+            { id: "item-123", category: "Latticini, Uova e Freschi", name: "Scamorza", qty: "0", notes: "", checked: false },
+            { id: "item-124", category: "Latticini, Uova e Freschi", name: "Gorgonzola", qty: "0", notes: "", checked: false },
+            { id: "item-125", category: "Latticini, Uova e Freschi", name: "Fontina", qty: "0", notes: "", checked: false },
+            { id: "item-126", category: "Latticini, Uova e Freschi", name: "Formaggio spalmabile", qty: "0", notes: "", checked: false },
+            { id: "item-127", category: "Latticini, Uova e Freschi", name: "Sottilette", qty: "0", notes: "", checked: false },
+            { id: "item-128", category: "Latticini, Uova e Freschi", name: "Stracchino", qty: "0", notes: "", checked: false },
+            { id: "item-129", category: "Latticini, Uova e Freschi", name: "Feta", qty: "0", notes: "", checked: false },
+            { id: "item-130", category: "Latticini, Uova e Freschi", name: "Yogurt bianco", qty: "0", notes: "", checked: false },
+            { id: "item-131", category: "Latticini, Uova e Freschi", name: "Yogurt alla frutta", qty: "0", notes: "", checked: false },
+            { id: "item-132", category: "Latticini, Uova e Freschi", name: "Yogurt da bere", qty: "0", notes: "", checked: false },
+            { id: "item-133", category: "Latticini, Uova e Freschi", name: "Kefir", qty: "0", notes: "", checked: false },
+            { id: "item-134", category: "Latticini, Uova e Freschi", name: "Tofu", qty: "0", notes: "", checked: false },
+            { id: "item-135", category: "Latticini, Uova e Freschi", name: "Pasta fresca", qty: "0", notes: "", checked: false },
+            { id: "item-136", category: "Latticini, Uova e Freschi", name: "Gnocchi", qty: "0", notes: "", checked: false },
+            { id: "item-137", category: "Latticini, Uova e Freschi", name: "Pasta sfoglia", qty: "0", notes: "", checked: false },
+            { id: "item-138", category: "Latticini, Uova e Freschi", name: "Pasta brisée", qty: "0", notes: "", checked: false },
+            { id: "item-139", category: "Latticini, Uova e Freschi", name: "Pasta per pizza fresca", qty: "0", notes: "", checked: false },
+            { id: "item-140", category: "Latticini, Uova e Freschi", name: "Hummus", qty: "0", notes: "", checked: false },
+            { id: "item-141", category: "Latticini, Uova e Freschi", name: "Tzatziki", qty: "0", notes: "", checked: false },
+            { id: "item-142", category: "Pesce e Surgelati", name: "Salmone fresco", qty: "0", notes: "", checked: false },
+            { id: "item-143", category: "Pesce e Surgelati", name: "Merluzzo", qty: "0", notes: "", checked: false },
+            { id: "item-144", category: "Pesce e Surgelati", name: "Orata", qty: "0", notes: "", checked: false },
+            { id: "item-145", category: "Pesce e Surgelati", name: "Branzino", qty: "0", notes: "", checked: false },
+            { id: "item-146", category: "Pesce e Surgelati", name: "Gamberi", qty: "0", notes: "", checked: false },
+            { id: "item-147", category: "Pesce e Surgelati", name: "Calamari", qty: "0", notes: "", checked: false },
+            { id: "item-148", category: "Pesce e Surgelati", name: "Tonno fresco", qty: "0", notes: "", checked: false },
+            { id: "item-149", category: "Pesce e Surgelati", name: "Cozze", qty: "0", notes: "", checked: false },
+            { id: "item-150", category: "Pesce e Surgelati", name: "Filetti di merluzzo surgelati", qty: "0", notes: "", checked: false },
+            { id: "item-151", category: "Pesce e Surgelati", name: "Bastoncini di pesce", qty: "0", notes: "", checked: false },
+            { id: "item-152", category: "Pesce e Surgelati", name: "Gamberetti surgelati", qty: "0", notes: "", checked: false },
+            { id: "item-153", category: "Pesce e Surgelati", name: "Piselli surgelati", qty: "0", notes: "", checked: false },
+            { id: "item-154", category: "Pesce e Surgelati", name: "Spinaci surgelati", qty: "0", notes: "", checked: false },
+            { id: "item-155", category: "Pesce e Surgelati", name: "Minestrone surgelato", qty: "0", notes: "", checked: false },
+            { id: "item-156", category: "Pesce e Surgelati", name: "Patatine surgelate", qty: "0", notes: "", checked: false },
+            { id: "item-157", category: "Pesce e Surgelati", name: "Verdure grigliate surgelate", qty: "0", notes: "", checked: false },
+            { id: "item-158", category: "Pesce e Surgelati", name: "Fagiolini surgelati", qty: "0", notes: "", checked: false },
+            { id: "item-159", category: "Pesce e Surgelati", name: "Pizza surgelata", qty: "0", notes: "", checked: false },
+            { id: "item-160", category: "Pesce e Surgelati", name: "Gelato", qty: "0", notes: "", checked: false },
+            { id: "item-161", category: "Pesce e Surgelati", name: "Ghiaccioli", qty: "0", notes: "", checked: false },
+            { id: "item-162", category: "Pesce e Surgelati", name: "Frutti di bosco surgelati", qty: "0", notes: "", checked: false },
+            { id: "item-163", category: "Pesce e Surgelati", name: "Pane surgelato", qty: "0", notes: "", checked: false },
+            { id: "item-164", category: "Pesce e Surgelati", name: "Hamburger vegetale", qty: "0", notes: "", checked: false },
+            { id: "item-165", category: "Dispensa e Condimenti", name: "Spaghetti", qty: "0", notes: "", checked: false },
+            { id: "item-166", category: "Dispensa e Condimenti", name: "Penne", qty: "0", notes: "", checked: false },
+            { id: "item-167", category: "Dispensa e Condimenti", name: "Fusilli", qty: "0", notes: "", checked: false },
+            { id: "item-168", category: "Dispensa e Condimenti", name: "Rigatoni", qty: "0", notes: "", checked: false },
+            { id: "item-169", category: "Dispensa e Condimenti", name: "Farfalle", qty: "0", notes: "", checked: false },
+            { id: "item-170", category: "Dispensa e Condimenti", name: "Tagliatelle secche", qty: "0", notes: "", checked: false },
+            { id: "item-171", category: "Dispensa e Condimenti", name: "Pasta integrale", qty: "0", notes: "", checked: false },
+            { id: "item-172", category: "Dispensa e Condimenti", name: "Pasta all'uovo", qty: "0", notes: "", checked: false },
+            { id: "item-173", category: "Dispensa e Condimenti", name: "Pastina", qty: "0", notes: "", checked: false },
+            { id: "item-174", category: "Dispensa e Condimenti", name: "Riso Basmati", qty: "0", notes: "", checked: false },
+            { id: "item-175", category: "Dispensa e Condimenti", name: "Riso Carnaroli", qty: "0", notes: "", checked: false },
+            { id: "item-176", category: "Dispensa e Condimenti", name: "Riso integrale", qty: "0", notes: "", checked: false },
+            { id: "item-177", category: "Dispensa e Condimenti", name: "Riso Venere", qty: "0", notes: "", checked: false },
+            { id: "item-178", category: "Dispensa e Condimenti", name: "Couscous", qty: "0", notes: "", checked: false },
+            { id: "item-179", category: "Dispensa e Condimenti", name: "Orzo", qty: "0", notes: "", checked: false },
+            { id: "item-180", category: "Dispensa e Condimenti", name: "Farro", qty: "0", notes: "", checked: false },
+            { id: "item-181", category: "Dispensa e Condimenti", name: "Quinoa", qty: "0", notes: "", checked: false },
+            { id: "item-182", category: "Dispensa e Condimenti", name: "Polenta", qty: "0", notes: "", checked: false },
+            { id: "item-183", category: "Dispensa e Condimenti", name: "Lenticchie", qty: "0", notes: "", checked: false },
+            { id: "item-184", category: "Dispensa e Condimenti", name: "Ceci", qty: "0", notes: "", checked: false },
+            { id: "item-185", category: "Dispensa e Condimenti", name: "Piselli in scatola", qty: "0", notes: "", checked: false },
+            { id: "item-186", category: "Dispensa e Condimenti", name: "Mais in scatola", qty: "0", notes: "", checked: false },
+            { id: "item-187", category: "Dispensa e Condimenti", name: "Tonno in scatola", qty: "0", notes: "", checked: false },
+            { id: "item-188", category: "Dispensa e Condimenti", name: "Sgombro in scatola", qty: "0", notes: "", checked: false },
+            { id: "item-189", category: "Dispensa e Condimenti", name: "Sardine", qty: "0", notes: "", checked: false },
+            { id: "item-190", category: "Dispensa e Condimenti", name: "Acciughe", qty: "0", notes: "", checked: false },
+            { id: "item-191", category: "Dispensa e Condimenti", name: "Pelati", qty: "0", notes: "", checked: false },
+            { id: "item-192", category: "Dispensa e Condimenti", name: "Polpa di pomodoro", qty: "0", notes: "", checked: false },
+            { id: "item-193", category: "Dispensa e Condimenti", name: "Concentrato di pomodoro", qty: "0", notes: "", checked: false },
+            { id: "item-194", category: "Dispensa e Condimenti", name: "Sugo pronto", qty: "0", notes: "", checked: false },
+            { id: "item-195", category: "Dispensa e Condimenti", name: "Pesto", qty: "0", notes: "", checked: false },
+            { id: "item-196", category: "Dispensa e Condimenti", name: "Brodo vegetale", qty: "0", notes: "", checked: false },
+            { id: "item-197", category: "Dispensa e Condimenti", name: "Dado", qty: "0", notes: "", checked: false },
+            { id: "item-198", category: "Dispensa e Condimenti", name: "Olio extravergine d'oliva", qty: "0", notes: "", checked: false },
+            { id: "item-199", category: "Dispensa e Condimenti", name: "Olio di semi", qty: "0", notes: "", checked: false },
+            { id: "item-200", category: "Dispensa e Condimenti", name: "Aceto di vino", qty: "0", notes: "", checked: false },
+            { id: "item-201", category: "Dispensa e Condimenti", name: "Aceto balsamico", qty: "0", notes: "", checked: false },
+            { id: "item-202", category: "Dispensa e Condimenti", name: "Sale fino", qty: "0", notes: "", checked: false },
+            { id: "item-203", category: "Dispensa e Condimenti", name: "Sale grosso", qty: "0", notes: "", checked: false },
+            { id: "item-204", category: "Dispensa e Condimenti", name: "Pepe nero", qty: "0", notes: "", checked: false },
+            { id: "item-205", category: "Dispensa e Condimenti", name: "Origano", qty: "0", notes: "", checked: false },
+            { id: "item-206", category: "Dispensa e Condimenti", name: "Curry", qty: "0", notes: "", checked: false },
+            { id: "item-207", category: "Dispensa e Condimenti", name: "Paprika", qty: "0", notes: "", checked: false },
+            { id: "item-208", category: "Dispensa e Condimenti", name: "Cannella", qty: "0", notes: "", checked: false },
+            { id: "item-209", category: "Dispensa e Condimenti", name: "Zafferano", qty: "0", notes: "", checked: false },
+            { id: "item-210", category: "Dispensa e Condimenti", name: "Spezie miste", qty: "0", notes: "", checked: false },
+            { id: "item-211", category: "Dispensa e Condimenti", name: "Zucchero", qty: "0", notes: "", checked: false },
+            { id: "item-212", category: "Dispensa e Condimenti", name: "Zucchero di canna", qty: "0", notes: "", checked: false },
+            { id: "item-213", category: "Dispensa e Condimenti", name: "Maionese", qty: "0", notes: "", checked: false },
+            { id: "item-214", category: "Dispensa e Condimenti", name: "Ketchup", qty: "0", notes: "", checked: false },
+            { id: "item-215", category: "Dispensa e Condimenti", name: "Senape", qty: "0", notes: "", checked: false },
+            { id: "item-216", category: "Dispensa e Condimenti", name: "Olive", qty: "0", notes: "", checked: false },
+            { id: "item-217", category: "Dispensa e Condimenti", name: "Capperi", qty: "0", notes: "", checked: false },
+            { id: "item-218", category: "Dispensa e Condimenti", name: "Cetriolini", qty: "0", notes: "", checked: false },
+            { id: "item-219", category: "Dispensa e Condimenti", name: "Sottaceti", qty: "0", notes: "", checked: false },
+            { id: "item-220", category: "Dispensa e Condimenti", name: "Carciofini sott'olio", qty: "0", notes: "", checked: false },
+            { id: "item-221", category: "Dispensa e Condimenti", name: "Pomodori secchi", qty: "0", notes: "", checked: false },
+            { id: "item-222", category: "Dispensa e Condimenti", name: "Legumi in barattolo", qty: "0", notes: "", checked: false },
+            { id: "item-223", category: "Dispensa e Condimenti", name: "Burro di arachidi", qty: "0", notes: "", checked: false },
+            { id: "item-224", category: "Dispensa e Condimenti", name: "Latte di cocco", qty: "0", notes: "", checked: false },
+            { id: "item-225", category: "Dispensa e Condimenti", name: "Tahina", qty: "0", notes: "", checked: false },
+            { id: "item-226", category: "Dispensa e Condimenti", name: "Passato di verdure", qty: "0", notes: "", checked: false },
+            { id: "item-227", category: "Dispensa e Condimenti", name: "Zuppa pronta", qty: "0", notes: "", checked: false },
+            { id: "item-228", category: "Dispensa e Condimenti", name: "Semi di chia", qty: "0", notes: "", checked: false },
+            { id: "item-229", category: "Dispensa e Condimenti", name: "Semi di lino", qty: "0", notes: "", checked: false },
+            { id: "item-230", category: "Dispensa e Condimenti", name: "Semi di girasole", qty: "0", notes: "", checked: false },
+            { id: "item-231", category: "Dispensa e Condimenti", name: "Semi di zucca", qty: "0", notes: "", checked: false },
+            { id: "item-232", category: "Farine e Panificati", name: "Farina 00", qty: "0", notes: "", checked: false },
+            { id: "item-233", category: "Farine e Panificati", name: "Farina integrale", qty: "0", notes: "", checked: false },
+            { id: "item-234", category: "Farine e Panificati", name: "Farina di mais", qty: "0", notes: "", checked: false },
+            { id: "item-235", category: "Farine e Panificati", name: "Farina di riso", qty: "0", notes: "", checked: false },
+            { id: "item-236", category: "Farine e Panificati", name: "Farina di ceci", qty: "0", notes: "", checked: false },
+            { id: "item-237", category: "Farine e Panificati", name: "Amido di mais", qty: "0", notes: "", checked: false },
+            { id: "item-238", category: "Farine e Panificati", name: "Lievito di birra", qty: "0", notes: "", checked: false },
+            { id: "item-239", category: "Farine e Panificati", name: "Lievito istantaneo", qty: "0", notes: "", checked: false },
+            { id: "item-240", category: "Farine e Panificati", name: "Pane fresco", qty: "0", notes: "", checked: false },
+            { id: "item-241", category: "Farine e Panificati", name: "Pane in cassetta", qty: "0", notes: "", checked: false },
+            { id: "item-242", category: "Farine e Panificati", name: "Pane integrale", qty: "0", notes: "", checked: false },
+            { id: "item-243", category: "Farine e Panificati", name: "Pane per hamburger", qty: "0", notes: "", checked: false },
+            { id: "item-244", category: "Farine e Panificati", name: "Piadine", qty: "0", notes: "", checked: false },
+            { id: "item-245", category: "Farine e Panificati", name: "Tortillas", qty: "0", notes: "", checked: false },
+            { id: "item-246", category: "Farine e Panificati", name: "Wasa", qty: "0", notes: "", checked: false },
+            { id: "item-247", category: "Farine e Panificati", name: "Taralli", qty: "0", notes: "", checked: false },
+            { id: "item-248", category: "Farine e Panificati", name: "Crostini", qty: "0", notes: "", checked: false },
+            { id: "item-249", category: "Farine e Panificati", name: "Pangrattato", qty: "0", notes: "", checked: false },
+            { id: "item-250", category: "Farine e Panificati", name: "Fette di pane tostato", qty: "0", notes: "", checked: false },
+            { id: "item-251", category: "Farine e Panificati", name: "Focaccia", qty: "0", notes: "", checked: false },
+            { id: "item-252", category: "Colazione e Dolci", name: "Cereali", qty: "0", notes: "", checked: false },
+            { id: "item-253", category: "Colazione e Dolci", name: "Corn flakes", qty: "0", notes: "", checked: false },
+            { id: "item-254", category: "Colazione e Dolci", name: "Muesli", qty: "0", notes: "", checked: false },
+            { id: "item-255", category: "Colazione e Dolci", name: "Granola", qty: "0", notes: "", checked: false },
+            { id: "item-256", category: "Colazione e Dolci", name: "Fiocchi d'avena", qty: "0", notes: "", checked: false },
+            { id: "item-257", category: "Colazione e Dolci", name: "Biscotti secchi", qty: "0", notes: "", checked: false },
+            { id: "item-258", category: "Colazione e Dolci", name: "Biscotti frollini", qty: "0", notes: "", checked: false },
+            { id: "item-259", category: "Colazione e Dolci", name: "Merendine", qty: "0", notes: "", checked: false },
+            { id: "item-260", category: "Colazione e Dolci", name: "Crostatine", qty: "0", notes: "", checked: false },
+            { id: "item-261", category: "Colazione e Dolci", name: "Plumcake", qty: "0", notes: "", checked: false },
+            { id: "item-262", category: "Colazione e Dolci", name: "Brioche", qty: "0", notes: "", checked: false },
+            { id: "item-263", category: "Colazione e Dolci", name: "Cornetti", qty: "0", notes: "", checked: false },
+            { id: "item-264", category: "Colazione e Dolci", name: "Nutella", qty: "0", notes: "", checked: false },
+            { id: "item-265", category: "Colazione e Dolci", name: "Crema spalmabile", qty: "0", notes: "", checked: false },
+            { id: "item-266", category: "Colazione e Dolci", name: "Confettura di albicocche", qty: "0", notes: "", checked: false },
+            { id: "item-267", category: "Colazione e Dolci", name: "Confettura di fragole", qty: "0", notes: "", checked: false },
+            { id: "item-268", category: "Colazione e Dolci", name: "Zucchero a velo", qty: "0", notes: "", checked: false },
+            { id: "item-269", category: "Colazione e Dolci", name: "Cacao amaro", qty: "0", notes: "", checked: false },
+            { id: "item-270", category: "Colazione e Dolci", name: "Gocce di cioccolato", qty: "0", notes: "", checked: false },
+            { id: "item-271", category: "Colazione e Dolci", name: "Cioccolato al latte", qty: "0", notes: "", checked: false },
+            { id: "item-272", category: "Colazione e Dolci", name: "Cioccolato bianco", qty: "0", notes: "", checked: false },
+            { id: "item-273", category: "Colazione e Dolci", name: "Caramelle", qty: "0", notes: "", checked: false },
+            { id: "item-274", category: "Colazione e Dolci", name: "Gomme da masticare", qty: "0", notes: "", checked: false },
+            { id: "item-275", category: "Colazione e Dolci", name: "Budino", qty: "0", notes: "", checked: false },
+            { id: "item-276", category: "Colazione e Dolci", name: "Savoiardi", qty: "0", notes: "", checked: false },
+            { id: "item-277", category: "Colazione e Dolci", name: "Tè nero", qty: "0", notes: "", checked: false },
+            { id: "item-278", category: "Colazione e Dolci", name: "Tè verde", qty: "0", notes: "", checked: false },
+            { id: "item-279", category: "Colazione e Dolci", name: "Tisane", qty: "0", notes: "", checked: false },
+            { id: "item-280", category: "Colazione e Dolci", name: "Caffè in capsule", qty: "0", notes: "", checked: false },
+            { id: "item-281", category: "Colazione e Dolci", name: "Caffè solubile", qty: "0", notes: "", checked: false },
+            { id: "item-282", category: "Colazione e Dolci", name: "Orzo solubile", qty: "0", notes: "", checked: false },
+            { id: "item-283", category: "Colazione e Dolci", name: "Sciroppo d'acero", qty: "0", notes: "", checked: false },
+            { id: "item-284", category: "Colazione e Dolci", name: "Vanillina", qty: "0", notes: "", checked: false },
+            { id: "item-285", category: "Bevande", name: "Acqua frizzante", qty: "0", notes: "", checked: false },
+            { id: "item-286", category: "Bevande", name: "Acqua naturale", qty: "0", notes: "", checked: false },
+            { id: "item-287", category: "Bevande", name: "Succo di frutta", qty: "0", notes: "", checked: false },
+            { id: "item-288", category: "Bevande", name: "Succo d'arancia", qty: "0", notes: "", checked: false },
+            { id: "item-289", category: "Bevande", name: "Spremuta", qty: "0", notes: "", checked: false },
+            { id: "item-290", category: "Bevande", name: "Aranciata", qty: "0", notes: "", checked: false },
+            { id: "item-291", category: "Bevande", name: "Coca-Cola", qty: "0", notes: "", checked: false },
+            { id: "item-292", category: "Bevande", name: "Tè freddo", qty: "0", notes: "", checked: false },
+            { id: "item-293", category: "Bevande", name: "Gassosa", qty: "0", notes: "", checked: false },
+            { id: "item-294", category: "Bevande", name: "Birra", qty: "0", notes: "", checked: false },
+            { id: "item-295", category: "Bevande", name: "Vino rosso", qty: "0", notes: "", checked: false },
+            { id: "item-296", category: "Bevande", name: "Vino bianco", qty: "0", notes: "", checked: false },
+            { id: "item-297", category: "Bevande", name: "Prosecco", qty: "0", notes: "", checked: false },
+            { id: "item-298", category: "Bevande", name: "Bevanda vegetale", qty: "0", notes: "", checked: false },
+            { id: "item-299", category: "Bevande", name: "Sciroppo", qty: "0", notes: "", checked: false },
+            { id: "item-300", category: "Bevande", name: "Energy drink", qty: "0", notes: "", checked: false },
+            { id: "item-301", category: "Bevande", name: "Bibite senza zucchero", qty: "0", notes: "", checked: false },
+            { id: "item-302", category: "Casa e Pulizia", name: "Detersivo piatti", qty: "0", notes: "", checked: false },
+            { id: "item-303", category: "Casa e Pulizia", name: "Detersivo pavimenti", qty: "0", notes: "", checked: false },
+            { id: "item-304", category: "Casa e Pulizia", name: "Detersivo vetri", qty: "0", notes: "", checked: false },
+            { id: "item-305", category: "Casa e Pulizia", name: "Detersivo bagno", qty: "0", notes: "", checked: false },
+            { id: "item-306", category: "Casa e Pulizia", name: "Candeggina", qty: "0", notes: "", checked: false },
+            { id: "item-307", category: "Casa e Pulizia", name: "Ammorbidente", qty: "0", notes: "", checked: false },
+            { id: "item-308", category: "Casa e Pulizia", name: "Pastiglie lavastoviglie", qty: "0", notes: "", checked: false },
+            { id: "item-309", category: "Casa e Pulizia", name: "Brillantante lavastoviglie", qty: "0", notes: "", checked: false },
+            { id: "item-310", category: "Casa e Pulizia", name: "Sale lavastoviglie", qty: "0", notes: "", checked: false },
+            { id: "item-311", category: "Casa e Pulizia", name: "Anticalcare", qty: "0", notes: "", checked: false },
+            { id: "item-312", category: "Casa e Pulizia", name: "Sgrassatore", qty: "0", notes: "", checked: false },
+            { id: "item-313", category: "Casa e Pulizia", name: "Spugne", qty: "0", notes: "", checked: false },
+            { id: "item-314", category: "Casa e Pulizia", name: "Panni microfibra", qty: "0", notes: "", checked: false },
+            { id: "item-315", category: "Casa e Pulizia", name: "Guanti", qty: "0", notes: "", checked: false },
+            { id: "item-316", category: "Casa e Pulizia", name: "Sacchetti spazzatura", qty: "0", notes: "", checked: false },
+            { id: "item-317", category: "Casa e Pulizia", name: "Sacchetti freezer", qty: "0", notes: "", checked: false },
+            { id: "item-318", category: "Casa e Pulizia", name: "Carta igienica", qty: "0", notes: "", checked: false },
+            { id: "item-319", category: "Casa e Pulizia", name: "Carta cucina", qty: "0", notes: "", checked: false },
+            { id: "item-320", category: "Casa e Pulizia", name: "Fazzoletti", qty: "0", notes: "", checked: false },
+            { id: "item-321", category: "Casa e Pulizia", name: "Tovaglioli", qty: "0", notes: "", checked: false },
+            { id: "item-322", category: "Casa e Pulizia", name: "Pellicola trasparente", qty: "0", notes: "", checked: false },
+            { id: "item-323", category: "Casa e Pulizia", name: "Carta alluminio", qty: "0", notes: "", checked: false },
+            { id: "item-324", category: "Casa e Pulizia", name: "Carta forno", qty: "0", notes: "", checked: false },
+            { id: "item-325", category: "Casa e Pulizia", name: "Candele", qty: "0", notes: "", checked: false },
+            { id: "item-326", category: "Casa e Pulizia", name: "Batterie", qty: "0", notes: "", checked: false },
+            { id: "item-327", category: "Casa e Pulizia", name: "Lampadine", qty: "0", notes: "", checked: false },
+            { id: "item-328", category: "Casa e Pulizia", name: "Accendino", qty: "0", notes: "", checked: false },
+            { id: "item-329", category: "Casa e Pulizia", name: "Scopino wc", qty: "0", notes: "", checked: false },
+            { id: "item-330", category: "Casa e Pulizia", name: "Disinfettante", qty: "0", notes: "", checked: false },
+            { id: "item-331", category: "Casa e Pulizia", name: "Deodorante ambiente", qty: "0", notes: "", checked: false },
+            { id: "item-332", category: "Casa e Pulizia", name: "Insetticida", qty: "0", notes: "", checked: false },
+            { id: "item-333", category: "Casa e Pulizia", name: "Sacchi per aspirapolvere", qty: "0", notes: "", checked: false },
+            { id: "item-334", category: "Igiene Persona", name: "Shampoo", qty: "0", notes: "", checked: false },
+            { id: "item-335", category: "Igiene Persona", name: "Balsamo", qty: "0", notes: "", checked: false },
+            { id: "item-336", category: "Igiene Persona", name: "Bagnoschiuma", qty: "0", notes: "", checked: false },
+            { id: "item-337", category: "Igiene Persona", name: "Sapone mani", qty: "0", notes: "", checked: false },
+            { id: "item-338", category: "Igiene Persona", name: "Dentifricio", qty: "0", notes: "", checked: false },
+            { id: "item-339", category: "Igiene Persona", name: "Spazzolino", qty: "0", notes: "", checked: false },
+            { id: "item-340", category: "Igiene Persona", name: "Collutorio", qty: "0", notes: "", checked: false },
+            { id: "item-341", category: "Igiene Persona", name: "Filo interdentale", qty: "0", notes: "", checked: false },
+            { id: "item-342", category: "Igiene Persona", name: "Deodorante", qty: "0", notes: "", checked: false },
+            { id: "item-343", category: "Igiene Persona", name: "Rasoi", qty: "0", notes: "", checked: false },
+            { id: "item-344", category: "Igiene Persona", name: "Schiuma da barba", qty: "0", notes: "", checked: false },
+            { id: "item-345", category: "Igiene Persona", name: "Crema viso", qty: "0", notes: "", checked: false },
+            { id: "item-346", category: "Igiene Persona", name: "Crema corpo", qty: "0", notes: "", checked: false },
+            { id: "item-347", category: "Igiene Persona", name: "Cotton fioc", qty: "0", notes: "", checked: false },
+            { id: "item-348", category: "Igiene Persona", name: "Dischetti struccanti", qty: "0", notes: "", checked: false },
+            { id: "item-349", category: "Igiene Persona", name: "Assorbenti", qty: "0", notes: "", checked: false },
+            { id: "item-350", category: "Igiene Persona", name: "Cerotti", qty: "0", notes: "", checked: false },
+            { id: "item-351", category: "Igiene Persona", name: "Salviette umidificate", qty: "0", notes: "", checked: false },
+            { id: "item-352", category: "Igiene Persona", name: "Crema solare", qty: "0", notes: "", checked: false },
+            { id: "item-353", category: "Igiene Persona", name: "Cotone idrofilo", qty: "0", notes: "", checked: false }
+        ];
+
+        // Chiavi localStorage
+        const STORAGE_KEY = 'shopping_list_items_v1';
+        const SETTINGS_KEY = 'shopping_list_settings_v1';
+        const HISTORY_KEY = 'shopping_history_v1';
+        const MENU_KEY = 'shopping_daily_menu_v1';
+        const SEED_KEY = 'shopping_list_seed_v';
+        const SEED_VERSION = 3;   // v3: rilascio multipiattaforma, quantità azzerate una sola volta
+
+        // Stato dell'applicazione
+        let items = [];
+        let menuData = { version: 1, people: [], days: {} };
+        let currentMenuDate = '';
+        let state = {
+            search: '',
+            category: 'ALL',
+            status: 'all', // 'all' | 'todo' | 'done'
+            moveCheckedToBottom: true,
+            darkMode: false,
+            persons: 2,        // 1..4: scala le quantità suggerite
+            mode: 'compila',   // 'compila' | 'spesa' | 'menu'
+            printing: false
+        };
+
+        /**
+         * Inizializzazione al caricamento
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            loadHistory();
+            loadMenuData();
+            initSync();
+            initNative();
+            applyTheme();
+            setupEventListeners();
+            renderApp();
+            initCloudAI();
+        });
+
+        function loadFromStorage() {
+            try {
+                const savedItems = localStorage.getItem(STORAGE_KEY);
+                if (savedItems) {
+                    const parsed = JSON.parse(savedItems);
+                    if (Array.isArray(parsed)) {
+                        items = parsed;
+                    } else {
+                        items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+                        saveItems();
+                    }
+                } else {
+                    items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+                    saveItems();
+                }
+
+                // Migrazione una tantum: aggiunge al catalogo salvato le voci nuove (qty 0) e azzera le quantità
+                if (Number(localStorage.getItem(SEED_KEY) || 0) < SEED_VERSION) {
+                    const have = new Set(items.map(i => (i.category + '|' + i.name).toLowerCase()));
+                    INITIAL_ITEMS.forEach(d => {
+                        if (!have.has((d.category + '|' + d.name).toLowerCase())) {
+                            items.push({ ...d, id: 'seed-' + d.id });
+                        }
+                    });
+                    items.forEach(i => { i.qty = '0'; i.checked = false; });
+                    saveItems();
+                    localStorage.setItem(SEED_KEY, String(SEED_VERSION));
+                }
+
+                const savedSettings = localStorage.getItem(SETTINGS_KEY);
+                if (savedSettings) {
+                    const parsedSettings = JSON.parse(savedSettings);
+                    state.moveCheckedToBottom = parsedSettings.moveCheckedToBottom ?? true;
+                    state.mode = ['compila', 'spesa', 'menu'].includes(parsedSettings.mode) ? parsedSettings.mode : 'compila';
+                    state.persons = Math.min(4, Math.max(1, parseInt(parsedSettings.persons) || 2));
+                    state.darkMode = parsedSettings.darkMode ?? window.matchMedia('(prefers-color-scheme: dark)').matches;
+                } else {
+                    state.darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                }
+            } catch (e) {
+                console.error("Errore lettura localStorage:", e);
+                items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+            }
+
+            document.getElementById('move-checked-bottom').checked = state.moveCheckedToBottom;
+        }
+
+        function saveItems() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            } catch (e) {
+                console.error("Errore salvataggio localStorage:", e);
+            }
+            scheduleFileWrite();
+            markCloudDirty();
+        }
+
+        function saveSettings() {
+            try {
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+                    moveCheckedToBottom: state.moveCheckedToBottom,
+                    darkMode: state.darkMode,
+                    mode: state.mode,
+                    persons: state.persons
+                }));
+            } catch (e) {
+                console.error("Errore salvataggio impostazioni:", e);
+            }
+            scheduleFileWrite();
+        }
+
+        function setupEventListeners() {
+            const searchInput = document.getElementById('search-input');
+            searchInput.addEventListener('input', (e) => {
+                state.search = e.target.value;
+                document.getElementById('clear-search').classList.toggle('hidden', !state.search);
+                renderList();
+            });
+
+            document.getElementById('category-filter').addEventListener('change', (e) => {
+                state.category = e.target.value;
+                renderList();
+            });
+
+            document.getElementById('move-checked-bottom').addEventListener('change', (e) => {
+                state.moveCheckedToBottom = e.target.checked;
+                saveSettings();
+                renderList();
+            });
+
+            // Stampa: forza tema chiaro (altrimenti testo chiaro su foglio bianco) e aggiorna intestazione
+            window.addEventListener('beforeprint', () => {
+                document.documentElement.classList.remove('dark');
+                state.printing = true;
+                preparePrint();
+                renderList();
+            });
+            window.addEventListener('afterprint', () => {
+                state.printing = false;
+                applyTheme();
+                renderList();
+            });
+
+            // Chiudi modali con tasto ESC
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeItemModal();
+                    closePersonModal();
+                    closeMealModal();
+                    closeConfirmModal();
+                }
+            });
+        }
+
+        /**
+         * Tema Chiaro / Scuro
+         */
+        function toggleTheme() {
+            state.darkMode = !state.darkMode;
+            saveSettings();
+            applyTheme();
+        }
+
+        function applyTheme() {
+            const html = document.documentElement;
+            if (state.darkMode) {
+                html.classList.add('dark');
+            } else {
+                html.classList.remove('dark');
+            }
+        }
+
+        // === NATIVO START ===
+        /**
+         * App Android (APK): il guscio nativo espone window.NativeStore.
+         * Windows usa WebView2, localStorage e il selettore file del motore Edge.
+         *   leggi(nome) -> testo JSON o null | salva(nome, testo) -> true/false | cartella() -> descrizione
+         * I dati vivono in file (lista.json, storico.json, impostazioni.json, menu.json). Su Android la cartella si sceglie con
+         * "📁" (scegliCartella). Nel browser normale NativeStore non esiste e si usa localStorage come prima.
+         */
+        const NS = window.NativeStore || null;
+        let nativeMode = false, srvTimer = null;
+        const SRV_FILES = {
+            lista: () => items,
+            storico: () => history,
+            menu: () => menuData,
+            impostazioni: () => ({ seedVersion: SEED_VERSION, persons: state.persons, mode: state.mode, darkMode: state.darkMode, moveCheckedToBottom: state.moveCheckedToBottom })
+        };
+        function scheduleServerWrite() {
+            clearTimeout(srvTimer);
+            srvTimer = setTimeout(writeServer, 400);
+        }
+        function writeServer() {
+            if (!nativeMode) return false;
+            let ok = true;
+            Object.keys(SRV_FILES).forEach(n => {
+                try { if (!NS.salva(n, JSON.stringify(SRV_FILES[n](), null, 1))) ok = false; } catch (e) { ok = false; console.error(e); }
+            });
+            setSyncUI(ok ? 'ok' : 'perm');
+            if (!ok) { const b = document.getElementById('sync-btn'); if (b) b.textContent = '⚠ Salvataggio su file non riuscito'; }
+            return ok;
+        }
+        function readNative(n) {
+            try { const t = NS.leggi(n); return t ? JSON.parse(t) : null; } catch (e) { return null; }
+        }
+        function nativeHasData() {
+            const l = readNative('lista');
+            return Array.isArray(l) && l.length > 0 && l.every(x => x && x.name && x.category);
+        }
+        function applyNative(render) {
+            const l = readNative('lista'), s = readNative('storico'), m = readNative('menu'), i = readNative('impostazioni');
+            if (Array.isArray(l) && l.every(x => x && x.name && x.category)) {
+                items = l;
+                try { localStorage.setItem(SEED_KEY, String(SEED_VERSION)); localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (e) {}
+            }
+            // v6.1 parte con una lista pulita anche dopo un aggiornamento o il caricamento di vecchi file nativi.
+            if (!i || Number(i.seedVersion || 0) < SEED_VERSION) {
+                items.forEach(item => { item.qty = '0'; item.checked = false; });
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (e) {}
+            }
+            if (Array.isArray(s)) { history = s.filter(e => e && e.d && e.k && e.q > 0); try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {} }
+            if (m && typeof m === 'object') {
+                menuData = normalizeMenuData(m);
+                try { localStorage.setItem(MENU_KEY, JSON.stringify(menuData)); } catch (e) {}
+            }
+            if (i && typeof i === 'object') {
+                state.persons = Math.min(4, Math.max(1, parseInt(i.persons) || state.persons));
+                if (i.mode) state.mode = ['compila', 'spesa', 'menu'].includes(i.mode) ? i.mode : 'compila';
+                if (typeof i.darkMode === 'boolean') state.darkMode = i.darkMode;
+                if (typeof i.moveCheckedToBottom === 'boolean') state.moveCheckedToBottom = i.moveCheckedToBottom;
+                document.getElementById('move-checked-bottom').checked = state.moveCheckedToBottom;
+            }
+            if (render) { applyTheme(); renderApp(); }
+        }
+        function initNative() {
+            if (!NS || typeof NS.leggi !== 'function') return;
+            nativeMode = true;
+            applyNative(false);
+            setSyncUI('ok');
+            // primo avvio (o file mancanti): crea i file con i dati attuali
+            if (!nativeHasData() || readNative('storico') === null || readNative('menu') === null || readNative('impostazioni') === null) writeServer();
+        }
+        // chiamata dal guscio Android dopo la scelta della cartella dati
+        window.cartellaScelta = function () {
+            setSyncUI('ok');
+            if (nativeHasData()) {
+                openConfirmModal("La cartella contiene già dei dati",
+                    "Ho trovato una lista in questa cartella. La carico (sostituisce quella attuale) o la sovrascrivo con la lista attuale?",
+                    "Carica dalla cartella", () => { applyNative(true); writeServer(); showToast("Dati caricati dalla cartella"); });
+                setAlt("Sovrascrivi con l'attuale", () => { writeServer(); showToast("Cartella aggiornata"); });
+            } else {
+                writeServer();
+                showToast("Cartella pronta: i dati si salvano lì");
+            }
+        };
+        // tasto Indietro di Android: chiude le finestre aperte, altrimenti l'app esce
+        window.indietroAndroid = function () {
+            const chiudi = {
+                'confirm-modal': () => closeConfirmModal(),
+                'meal-modal': () => closeMealModal(),
+                'ai-modal': () => closeAiMenu(),
+                'cloud-modal': () => closeCloudSync(),
+                'person-modal': () => closePersonModal(),
+                'history-modal': () => closeHistory(),
+                'item-modal': () => closeItemModal()
+            };
+            for (const id of Object.keys(chiudi)) {
+                const m = document.getElementById(id);
+                if (m && !m.classList.contains('hidden')) { chiudi[id](); return true; }
+            }
+            return false;
+        };
+        // === NATIVO END ===
+
+        // === SYNC START ===
+        /**
+         * Salvataggio automatico su file (Chrome/Edge su Windows: File System Access API).
+         * Dove non è disponibile (es. Android): backup completo scaricato a fine spesa o condiviso con "Salva su file".
+         */
+        let fileHandle = null, writeTimer = null, syncState = 'off';   // off | ok | perm
+        const HAS_FS = typeof window.showSaveFilePicker === 'function';
+
+        function buildBackup() {
+            return { app: 'lista-spesa', v: 2, saved: new Date().toISOString(), persons: state.persons, items, history, menu: menuData };
+        }
+        function idb(mode, fn) {
+            return new Promise((res, rej) => {
+                const rq = indexedDB.open('lista_spesa_sync', 1);
+                rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+                rq.onerror = () => rej(rq.error);
+                rq.onsuccess = () => {
+                    const tx = rq.result.transaction('kv', mode);
+                    const r = fn(tx.objectStore('kv'));
+                    tx.oncomplete = () => res(r && r.result);
+                    tx.onerror = () => rej(tx.error);
+                };
+            });
+        }
+        function setSyncUI(state2, extra) {
+            syncState = state2;
+            const b = document.getElementById('sync-btn');
+            if (!b) return;
+            if (nativeMode) { let c = ''; try { c = NS.cartella ? NS.cartella() : ''; } catch (e) {} b.textContent = '📁 ' + (c ? c : 'Cartella dati attiva'); return; }
+            if (!HAS_FS) { b.textContent = '💾 Backup'; return; }
+            b.textContent = state2 === 'ok' ? `💾 File collegato${extra ? ' · ' + extra : ''}`
+                : state2 === 'perm' ? '⚠ Riattiva salvataggio' : '💾 Salva su file';
+        }
+        function scheduleFileWrite() {
+            if (nativeMode) { scheduleServerWrite(); return; }
+            if (!fileHandle) return;
+            clearTimeout(writeTimer);
+            writeTimer = setTimeout(writeFile, 700);
+        }
+        async function writeFile() {
+            if (!fileHandle) return false;
+            try {
+                if ((await fileHandle.queryPermission({ mode: 'readwrite' })) !== 'granted') { setSyncUI('perm'); return false; }
+                const w = await fileHandle.createWritable();
+                await w.write(JSON.stringify(buildBackup(), null, 2));
+                await w.close();
+                setSyncUI('ok', new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }));
+                return true;
+            } catch (e) { console.error(e); setSyncUI('perm'); return false; }
+        }
+        function setAlt(text, fn) {
+            const alt = document.getElementById('confirm-alt-btn');
+            alt.textContent = text;
+            alt.classList.remove('hidden');
+            alt.onclick = () => { closeConfirmModal(); fn(); };
+        }
+        async function linkFile() {
+            try {
+                const h = await window.showSaveFilePicker({
+                    suggestedName: 'lista_spesa_dati.json',
+                    types: [{ description: 'Dati lista spesa', accept: { 'application/json': ['.json'] } }]
+                });
+                let existing = null;
+                const file = await h.getFile();
+                if (file.size > 0) { try { existing = JSON.parse(await file.text()); } catch (e) {} }
+                const attach = async () => { fileHandle = h; await idb('readwrite', s => s.put(h, 'h')); await writeFile(); showToast("File collegato: salvataggio automatico attivo"); };
+                const hasData = existing && (Array.isArray(existing) ? existing.length : (existing.items && existing.items.length));
+                if (hasData) {
+                    openConfirmModal("File già con dati", "Il file scelto contiene già una lista. La carico (sostituisce quella attuale) o lo sovrascrivo con la lista attuale?", "Carica dal file", async () => {
+                        applyData(existing);
+                        await attach();
+                    });
+                    setAlt("Sovrascrivi il file", attach);
+                } else {
+                    await attach();
+                }
+            } catch (e) { /* scelta annullata */ }
+        }
+        function downloadBackup(silent) {
+            const blob = new Blob([JSON.stringify(buildBackup(), null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `lista_spesa_dati_${todayStr()}.json`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(a.href);
+            if (!silent) showToast("Backup completo scaricato");
+        }
+        async function backupNow() {
+            try {
+                const file = new File([JSON.stringify(buildBackup(), null, 2)], `lista_spesa_dati_${todayStr()}.json`, { type: 'application/json' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Lista della spesa' }); return; }
+            } catch (e) { if (e && e.name === 'AbortError') return; }
+            downloadBackup(false);
+        }
+        async function syncClick() {
+            if (nativeMode) {
+                if (typeof NS.scegliCartella === 'function') {
+                    openConfirmModal("Cartella dei dati", "I dati si salvano da soli a ogni modifica. Vuoi scegliere o cambiare la cartella (es. Documents/ListaSpesa)?", "Scegli cartella", () => NS.scegliCartella());
+                    setAlt("Salva ora", () => { if (writeServer()) showToast("Salvato"); });
+                } else if (writeServer()) { showToast("Salvato" + (NS.percorso ? " in " + NS.percorso() : "")); }
+                return;
+            }
+            if (!HAS_FS) { backupNow(); return; }
+            if (!fileHandle) { linkFile(); return; }
+            if (syncState === 'perm') {
+                try { await fileHandle.requestPermission({ mode: 'readwrite' }); } catch (e) {}
+                if (await writeFile()) showToast("Salvataggio automatico riattivato");
+                return;
+            }
+            openConfirmModal("File collegato", "Il file si aggiorna da solo a ogni modifica. Vuoi salvare adesso o scollegarlo?", "Salva ora", async () => { if (await writeFile()) showToast("Salvato"); });
+            setAlt("Scollega", async () => { fileHandle = null; await idb('readwrite', s => s.delete('h')); setSyncUI('off'); showToast("File scollegato"); });
+        }
+        async function initSync() {
+            try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+            setSyncUI('off');
+            if (!HAS_FS) return;
+            try {
+                const h = await idb('readonly', s => s.get('h'));
+                if (h) {
+                    fileHandle = h;
+                    const p = await h.queryPermission({ mode: 'readwrite' });
+                    if (p === 'granted') await writeFile(); else setSyncUI('perm');
+                }
+            } catch (e) { console.error(e); }
+        }
+        // === SYNC END ===
+
+        // === MENU GIORNALIERO START ===
+        const MENU_TYPE_ORDER = ['Colazione', 'Spuntino mattina', 'Pranzo', 'Spuntino pomeriggio', 'Cena', 'Altro'];
+        const MENU_TYPE_ICON = { 'Colazione': '☕', 'Spuntino mattina': '🍎', 'Pranzo': '🍝', 'Spuntino pomeriggio': '🥪', 'Cena': '🍽️', 'Altro': '🥣' };
+
+        function uid(prefix) {
+            return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        }
+
+        function defaultMenuData() {
+            return {
+                version: 1,
+                people: [{ id: uid('person'), name: 'Persona 1', diet: 'Nessuna', notes: '' }],
+                days: {}
+            };
+        }
+
+        function normalizeMenuData(raw) {
+            if (!raw || typeof raw !== 'object') return defaultMenuData();
+            const out = { version: 1, people: [], days: {} };
+            if (Array.isArray(raw.people)) {
+                raw.people.forEach((p, index) => {
+                    if (!p || !String(p.name || '').trim()) return;
+                    out.people.push({
+                        id: String(p.id || uid('person-' + index)),
+                        name: String(p.name).trim(),
+                        diet: String(p.diet || 'Nessuna'),
+                        notes: String(p.notes || '')
+                    });
+                });
+            }
+            if (!out.people.length) out.people = defaultMenuData().people;
+            const validPeople = new Set(out.people.map(p => p.id));
+            if (raw.days && typeof raw.days === 'object') {
+                Object.keys(raw.days).forEach(date => {
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+                    const sourceMeals = raw.days[date] && Array.isArray(raw.days[date].meals) ? raw.days[date].meals : [];
+                    const meals = sourceMeals.filter(m => m && String(m.title || '').trim()).map(m => {
+                        let people = Array.isArray(m.people) ? m.people.map(String).filter(id => validPeople.has(id)) : [];
+                        if (!people.length) people = out.people.map(p => p.id);
+                        return {
+                            id: String(m.id || uid('meal')),
+                            type: MENU_TYPE_ORDER.includes(m.type) ? m.type : 'Altro',
+                            title: String(m.title).trim(),
+                            people,
+                            notes: String(m.notes || ''),
+                            ingredients: String(m.ingredients || '')
+                        };
+                    });
+                    if (meals.length) out.days[date] = { meals };
+                });
+            }
+            return out;
+        }
+
+        function loadMenuData() {
+            currentMenuDate = todayStr();
+            try {
+                const raw = JSON.parse(localStorage.getItem(MENU_KEY) || 'null');
+                menuData = raw ? normalizeMenuData(raw) : defaultMenuData();
+            } catch (e) {
+                menuData = defaultMenuData();
+            }
+            try { localStorage.setItem(MENU_KEY, JSON.stringify(menuData)); } catch (e) {}
+        }
+
+        function saveMenuData() {
+            menuData = normalizeMenuData(menuData);
+            try { localStorage.setItem(MENU_KEY, JSON.stringify(menuData)); } catch (e) { console.error(e); }
+            scheduleFileWrite();
+            markCloudDirty();
+        }
+
+        function getMenuDay(create) {
+            if (!menuData.days[currentMenuDate] && create) menuData.days[currentMenuDate] = { meals: [] };
+            return menuData.days[currentMenuDate] || { meals: [] };
+        }
+
+        function formatMenuDate(date) {
+            try {
+                return new Date(date + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            } catch (e) { return date; }
+        }
+
+        function setMenuDate(date) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return;
+            currentMenuDate = date;
+            renderMenu();
+            if (state.mode === 'menu') updateStats();
+        }
+
+        function changeMenuDate(delta) {
+            const d = new Date((currentMenuDate || todayStr()) + 'T12:00:00');
+            d.setDate(d.getDate() + delta);
+            setMenuDate(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+        }
+
+        function goMenuToday() { setMenuDate(todayStr()); }
+
+        function headerAdd() {
+            if (state.mode === 'menu') openMealModal(); else openAddModal();
+        }
+
+        function renderMenu() {
+            if (!currentMenuDate) currentMenuDate = todayStr();
+            const dateInput = document.getElementById('menu-date');
+            if (dateInput) dateInput.value = currentMenuDate;
+            const dayTitle = document.getElementById('menu-day-title');
+            if (dayTitle) dayTitle.textContent = 'Pasti di ' + formatMenuDate(currentMenuDate);
+
+            const peopleBox = document.getElementById('menu-people-list');
+            peopleBox.innerHTML = '';
+            menuData.people.forEach(person => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm cursor-pointer';
+                b.innerHTML = `<strong>${escapeHTML(person.name)}</strong><span class="text-xs text-slate-500 dark:text-slate-400"> · ${escapeHTML(person.diet || 'Nessuna')}</span>`;
+                b.onclick = () => openPersonModal(person.id);
+                peopleBox.appendChild(b);
+            });
+
+            const meals = getMenuDay(false).meals.slice().sort((a, b) => MENU_TYPE_ORDER.indexOf(a.type) - MENU_TYPE_ORDER.indexOf(b.type));
+            const list = document.getElementById('menu-meals-list');
+            const empty = document.getElementById('menu-empty');
+            list.innerHTML = '';
+            list.classList.toggle('hidden', meals.length === 0);
+            empty.classList.toggle('hidden', meals.length !== 0);
+
+            meals.forEach(meal => {
+                const assigned = meal.people.map(id => menuData.people.find(p => p.id === id)).filter(Boolean);
+                const who = assigned.map(p => p.name + (p.diet && p.diet !== 'Nessuna' ? ' · ' + p.diet : '')).join(', ') || 'Tutte le persone';
+                const ingredientCount = parseMenuIngredients(meal.ingredients).length;
+                const card = document.createElement('article');
+                card.className = 'bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">${MENU_TYPE_ICON[meal.type] || '🍽️'} ${escapeHTML(meal.type)}</p>
+                            <h4 class="text-base font-bold mt-1">${escapeHTML(meal.title)}</h4>
+                        </div>
+                        <button class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-sm font-semibold cursor-pointer" onclick="openMealModal('${meal.id}')">Modifica</button>
+                    </div>
+                    <p class="text-xs text-blue-700 dark:text-blue-300 mt-2">👥 ${escapeHTML(who)}</p>
+                    ${meal.notes ? `<p class="text-sm text-slate-600 dark:text-slate-300 mt-2">${escapeHTML(meal.notes)}</p>` : ''}
+                    <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <span class="text-xs text-slate-500 dark:text-slate-400">${ingredientCount} ${ingredientCount === 1 ? 'ingrediente' : 'ingredienti'}</span>
+                        <button onclick="addMealIngredientsToShopping('${meal.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-semibold cursor-pointer">Aggiungi alla spesa</button>
+                    </div>`;
+                list.appendChild(card);
+            });
+        }
+
+        function openPersonModal(id) {
+            const person = id ? menuData.people.find(p => p.id === id) : null;
+            document.getElementById('person-modal-title').textContent = person ? 'Modifica persona' : 'Aggiungi persona';
+            document.getElementById('person-edit-id').value = person ? person.id : '';
+            document.getElementById('person-name').value = person ? person.name : '';
+            document.getElementById('person-diet').value = person && Array.from(document.getElementById('person-diet').options).some(o => o.value === person.diet) ? person.diet : 'Nessuna';
+            document.getElementById('person-diet-notes').value = person ? person.notes : '';
+            document.getElementById('person-delete-btn').classList.toggle('hidden', !person);
+            const modal = document.getElementById('person-modal');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            setTimeout(() => document.getElementById('person-name').focus(), 50);
+        }
+
+        function closePersonModal() {
+            const modal = document.getElementById('person-modal');
+            if (!modal) return;
+            modal.classList.add('hidden'); modal.classList.remove('flex');
+        }
+
+        function savePersonForm(event) {
+            event.preventDefault();
+            const id = document.getElementById('person-edit-id').value;
+            const data = {
+                id: id || uid('person'),
+                name: document.getElementById('person-name').value.trim(),
+                diet: document.getElementById('person-diet').value,
+                notes: document.getElementById('person-diet-notes').value.trim()
+            };
+            if (!data.name) return;
+            const index = menuData.people.findIndex(p => p.id === id);
+            if (index >= 0) menuData.people[index] = data; else menuData.people.push(data);
+            saveMenuData(); closePersonModal(); renderMenu();
+            showToast(index >= 0 ? 'Persona aggiornata' : 'Persona aggiunta');
+        }
+
+        function deleteCurrentPerson() {
+            const id = document.getElementById('person-edit-id').value;
+            const person = menuData.people.find(p => p.id === id);
+            if (!person) return;
+            if (menuData.people.length <= 1) { showToast('Deve restare almeno una persona'); return; }
+            closePersonModal();
+            openConfirmModal('Elimina persona', `Eliminare ${person.name} dai profili e dai pasti assegnati?`, 'Elimina', () => {
+                menuData.people = menuData.people.filter(p => p.id !== id);
+                const remaining = menuData.people.map(p => p.id);
+                Object.values(menuData.days).forEach(day => day.meals.forEach(meal => {
+                    meal.people = meal.people.filter(pid => pid !== id);
+                    if (!meal.people.length) meal.people = remaining.slice();
+                }));
+                saveMenuData(); renderMenu(); showToast('Persona eliminata');
+            });
+        }
+
+        function renderMealPeopleOptions(selected) {
+            const box = document.getElementById('meal-people-options');
+            box.innerHTML = '';
+            const chosen = new Set(selected || menuData.people.map(p => p.id));
+            menuData.people.forEach(person => {
+                const label = document.createElement('label');
+                label.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm cursor-pointer';
+                const input = document.createElement('input');
+                input.type = 'checkbox'; input.name = 'meal-person'; input.value = person.id; input.checked = chosen.has(person.id);
+                const text = document.createElement('span');
+                text.textContent = person.name + (person.diet && person.diet !== 'Nessuna' ? ' · ' + person.diet : '');
+                label.append(input, text); box.appendChild(label);
+            });
+        }
+
+        function openMealModal(id) {
+            const day = getMenuDay(false);
+            const meal = id ? day.meals.find(m => m.id === id) : null;
+            document.getElementById('meal-modal-title').textContent = meal ? 'Modifica pasto' : 'Aggiungi pasto';
+            document.getElementById('meal-edit-id').value = meal ? meal.id : '';
+            document.getElementById('meal-type').value = meal ? meal.type : 'Pranzo';
+            document.getElementById('meal-title').value = meal ? meal.title : '';
+            document.getElementById('meal-notes').value = meal ? meal.notes : '';
+            document.getElementById('meal-ingredients').value = meal ? meal.ingredients : '';
+            document.getElementById('meal-delete-btn').classList.toggle('hidden', !meal);
+            renderMealPeopleOptions(meal ? meal.people : menuData.people.map(p => p.id));
+            const modal = document.getElementById('meal-modal');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            setTimeout(() => document.getElementById('meal-title').focus(), 50);
+        }
+
+        function closeMealModal() {
+            const modal = document.getElementById('meal-modal');
+            if (!modal) return;
+            modal.classList.add('hidden'); modal.classList.remove('flex');
+        }
+
+        function saveMealForm(event) {
+            event.preventDefault();
+            const day = getMenuDay(true);
+            const id = document.getElementById('meal-edit-id').value;
+            let people = Array.from(document.querySelectorAll('input[name="meal-person"]:checked')).map(e => e.value);
+            if (!people.length) people = menuData.people.map(p => p.id);
+            const meal = {
+                id: id || uid('meal'),
+                type: document.getElementById('meal-type').value,
+                title: document.getElementById('meal-title').value.trim(),
+                people,
+                notes: document.getElementById('meal-notes').value.trim(),
+                ingredients: document.getElementById('meal-ingredients').value.trim()
+            };
+            if (!meal.title) return;
+            const index = day.meals.findIndex(m => m.id === id);
+            if (index >= 0) day.meals[index] = meal; else day.meals.push(meal);
+            saveMenuData(); closeMealModal(); renderMenu();
+            showToast(index >= 0 ? 'Pasto aggiornato' : 'Pasto aggiunto');
+        }
+
+        function deleteCurrentMeal() {
+            const id = document.getElementById('meal-edit-id').value;
+            const day = getMenuDay(false);
+            const meal = day.meals.find(m => m.id === id);
+            if (!meal) return;
+            closeMealModal();
+            openConfirmModal('Elimina pasto', `Eliminare “${meal.title}” dal menu del giorno?`, 'Elimina', () => {
+                day.meals = day.meals.filter(m => m.id !== id);
+                if (!day.meals.length) delete menuData.days[currentMenuDate];
+                saveMenuData(); renderMenu(); showToast('Pasto eliminato');
+            });
+        }
+
+        function parseMenuIngredients(text) {
+            return String(text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+                const parts = line.split('|').map(s => s.trim());
+                return { name: parts[0] || '', qty: parts[1] || '1', category: parts[2] || '' };
+            }).filter(i => i.name);
+        }
+
+        function addIngredientsToShopping(meals) {
+            const ingredients = [];
+            meals.forEach(meal => parseMenuIngredients(meal.ingredients).forEach(i => ingredients.push(i)));
+            if (!ingredients.length) { showToast('Nessun ingrediente inserito'); return; }
+            let created = 0, activated = 0, unchanged = 0;
+            ingredients.forEach(ingredient => {
+                const existing = items.find(i => i.name.trim().toLowerCase() === ingredient.name.toLowerCase());
+                if (existing) {
+                    if (isZeroQty(existing.qty)) {
+                        existing.qty = ingredient.qty || '1'; existing.checked = false; activated++;
+                    } else unchanged++;
+                    return;
+                }
+                items.push({
+                    id: uid('menu-item'),
+                    category: ingredient.category || 'Altro',
+                    name: ingredient.name,
+                    qty: ingredient.qty || '1',
+                    notes: 'Dal menu del ' + currentMenuDate,
+                    checked: false
+                });
+                created++;
+            });
+            if (created || activated) saveItems();
+            renderApp();
+            showToast(`${created} nuovi · ${activated} attivati${unchanged ? ' · ' + unchanged + ' già in lista' : ''}`);
+        }
+
+        function addMealIngredientsToShopping(id) {
+            const meal = getMenuDay(false).meals.find(m => m.id === id);
+            if (meal) addIngredientsToShopping([meal]);
+        }
+
+        function addDayIngredientsToShopping() {
+            addIngredientsToShopping(getMenuDay(false).meals);
+        }
+
+        function exportMenuData() {
+            const blob = new Blob([JSON.stringify(menuData, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob); a.download = `menu_giornaliero_${currentMenuDate}.json`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(a.href);
+            showToast('Menu esportato');
+        }
+
+        function importMenuData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(reader.result);
+                    if (!parsed || typeof parsed !== 'object' || (!Array.isArray(parsed.people) && !parsed.days)) throw new Error();
+                    const normalized = normalizeMenuData(parsed);
+                    openConfirmModal('Importa menu', 'Profili e menu attuali verranno sostituiti dal file scelto.', 'Importa', () => {
+                        menuData = normalized; saveMenuData(); renderMenu(); showToast('Menu importato');
+                    });
+                } catch (e) { showToast('File menu non valido'); }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+        // === MENU GIORNALIERO END ===
+
+        // === STORICO START ===
+        /**
+         * Storico incrementale: ogni "Concludi spesa" AGGIUNGE eventi {d: data, k: reparto|nome, nm: nome, q: numero, u: unità, p: persone}.
+         * Nulla viene mai riscritto: le statistiche (frequenza, quantità a persona) si ricalcolano dal registro.
+         */
+        let history = [];
+        const NEXT_SHOP_DAYS = 7;   // si assume una spesa a settimana
+
+        function loadHistory() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+                history = Array.isArray(raw) ? raw.filter(e => e && e.d && e.k && e.q > 0) : [];
+            } catch (e) { history = []; }
+        }
+        function saveHistory() {
+            try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) { console.error(e); }
+            scheduleFileWrite();
+            markCloudDirty();
+        }
+        function itemKey(i) { return (i.category + '|' + i.name).toLowerCase(); }
+        function todayStr() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+        function dayNum(s) { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
+        function fmtQty(n, unit) {
+            return String(Math.round(n * 100) / 100).replace('.', ',') + (unit ? ' ' + unit : '');
+        }
+
+        function computeStats() {
+            const by = {};
+            history.forEach(e => { (by[e.k] = by[e.k] || []).push(e); });
+            const out = {};
+            Object.keys(by).forEach(k => {
+                const ev = by[k].slice().sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+                const dates = [...new Set(ev.map(e => e.d))];
+                const gaps = [];
+                for (let i = 1; i < dates.length; i++) gaps.push(Math.max(1, dayNum(dates[i]) - dayNum(dates[i - 1])));
+                const g = gaps.slice(-6);
+                const pp = ev.slice(-8).map(e => e.q / (e.p || 1));
+                out[k] = {
+                    name: ev[ev.length - 1].nm || k,
+                    count: dates.length,
+                    last: dates[dates.length - 1],
+                    avgGap: g.length ? g.reduce((a, b) => a + b, 0) / g.length : null,
+                    perPerson: pp.reduce((a, b) => a + b, 0) / pp.length,
+                    unit: ev[ev.length - 1].u || ''
+                };
+            });
+            return out;
+        }
+
+        function suggestedQty(st, persons) {
+            const raw = st.perPerson * persons;
+            const u = st.unit.toLowerCase();
+            if (u === 'g' || u === 'ml') return fmtQty(Math.max(50, Math.round(raw / 50) * 50), st.unit);
+            return fmtQty(Math.max(1, Math.round(raw)), st.unit);
+        }
+
+        function suggestList() {
+            const stats = computeStats();
+            const today = dayNum(todayStr());
+            let n = 0;
+            items.forEach(it => {
+                if (!isZeroQty(it.qty)) return;                         // non tocco quello che hai già impostato
+                const st = stats[itemKey(it)];
+                if (!st || st.avgGap === null) return;                  // servono almeno 2 acquisti in date diverse
+                const since = today - dayNum(st.last);
+                if (since + NEXT_SHOP_DAYS >= st.avgGap) {              // sarà da riacquistare entro la prossima spesa
+                    it.qty = suggestedQty(st, state.persons);
+                    it.checked = false;
+                    n++;
+                }
+            });
+            if (n === 0) {
+                showToast("Storico ancora insufficiente: servono 2 spese con la stessa voce");
+                return;
+            }
+            saveItems();
+            renderApp();
+            showToast(`${n} voci suggerite per ${state.persons} ${state.persons === 1 ? 'persona' : 'persone'}`);
+        }
+
+        function finishShopping() {
+            const bought = items.filter(i => i.checked && !isZeroQty(i.qty));
+            const left = activeItems().filter(i => !i.checked).length;
+            if (bought.length === 0) { showToast("Spunta almeno una voce acquistata"); return; }
+            openConfirmModal(
+                "Concludi spesa",
+                `Registro ${bought.length} voci acquistate (${state.persons} ${state.persons === 1 ? 'persona' : 'persone'}) nello storico. ${left ? left + ' non prese restano in lista.' : ''}`,
+                "Registra",
+                () => {
+                    const d = todayStr();
+                    bought.forEach(it => {
+                        const p = parseQty(it.qty);
+                        history.push({ d, k: itemKey(it), nm: it.name, q: p ? p.n : 1, u: p ? p.unit : '', p: state.persons });
+                        it.qty = '0';
+                        it.checked = false;
+                    });
+                    saveHistory();
+                    saveItems();
+                    renderApp();
+                    showToast(`Spesa registrata: ${bought.length} voci`);
+                    if (!fileHandle && !nativeMode) downloadBackup(true);   // niente file collegato: copia di sicurezza automatica in Download
+                }
+            );
+            document.getElementById('confirm-execute-btn').className = "px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition cursor-pointer";
+        }
+
+        function setPersons(n) {
+            state.persons = n;
+            saveSettings();
+            markCloudDirty();
+            updatePersonsUI();
+        }
+        function updatePersonsUI() {
+            const g = document.getElementById('persons-group');
+            if (!g) return;
+            g.innerHTML = '';
+            [1, 2, 3, 4].forEach(n => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = n;
+                b.setAttribute('aria-label', n + (n === 1 ? ' persona' : ' persone'));
+                b.className = 'w-9 h-8 rounded-lg text-sm font-bold transition cursor-pointer ' + (state.persons === n
+                    ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400');
+                b.onclick = () => setPersons(n);
+                g.appendChild(b);
+            });
+        }
+
+        function openHistory() {
+            const stats = computeStats();
+            const list = document.getElementById('history-list');
+            list.innerHTML = '';
+            const rows = Object.values(stats).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+            const trips = new Set(history.map(e => e.d)).size;
+            document.getElementById('history-summary').textContent = history.length
+                ? `${trips} spese · ${history.length} acquisti registrati · ${rows.length} prodotti`
+                : 'Ancora vuoto. In modalità Spesa spunta quello che compri e premi "Concludi spesa".';
+            const today = dayNum(todayStr());
+            rows.forEach(st => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60';
+                const l = document.createElement('div');
+                l.className = 'min-w-0';
+                const nm = document.createElement('div');
+                nm.className = 'font-semibold truncate';
+                nm.textContent = st.name;
+                const sub = document.createElement('div');
+                sub.className = 'text-xs text-slate-500 dark:text-slate-400';
+                const ago = today - dayNum(st.last);
+                sub.textContent = `${st.count}× · ultimo ${ago === 0 ? 'oggi' : ago + ' g fa'}` + (st.avgGap ? ` · ogni ~${Math.round(st.avgGap)} g` : ' · 1 acquisto');
+                l.append(nm, sub);
+                const r = document.createElement('div');
+                r.className = 'text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0';
+                r.textContent = fmtQty(st.perPerson, st.unit) + '/pers.';
+                row.append(l, r);
+                list.appendChild(row);
+            });
+            const m = document.getElementById('history-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeHistory() {
+            const m = document.getElementById('history-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+        function exportHistory() {
+            const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `storico_spesa_${todayStr()}.json`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(a.href);
+            showToast("Storico scaricato");
+        }
+        function importHistory(ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            const rd = new FileReader();
+            rd.onload = () => {
+                try {
+                    const data = JSON.parse(rd.result);
+                    if (!Array.isArray(data)) throw new Error();
+                    const seen = new Set(history.map(e => JSON.stringify(e)));
+                    let add = 0;
+                    data.forEach(e => {
+                        if (e && e.d && e.k && e.q > 0 && !seen.has(JSON.stringify(e))) { history.push(e); seen.add(JSON.stringify(e)); add++; }
+                    });
+                    saveHistory(); openHistory();
+                    showToast(`Storico importato: ${add} nuovi acquisti`);
+                } catch (e) { showToast("File storico non valido"); }
+                ev.target.value = '';
+            };
+            rd.readAsText(file);
+        }
+        function clearHistory() {
+            if (!history.length) { showToast("Lo storico è già vuoto"); return; }
+            openConfirmModal("Cancella storico", `Verranno eliminati ${history.length} acquisti registrati. Le suggerimenti ripartono da zero.`, "Cancella", () => {
+                history = []; saveHistory(); openHistory(); showToast("Storico cancellato");
+            });
+        }
+        // === STORICO END ===
+
+        /**
+         * Quantità: una voce a 0 (o vuota) è "fuori lista": non si stampa e non compare in modalità Spesa
+         */
+        function parseQty(q) {
+            const m = String(q == null ? '' : q).trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+            return m ? { n: parseFloat(m[1].replace(',', '.')), unit: m[2] } : null;
+        }
+        function isZeroQty(q) {
+            const s = String(q == null ? '' : q).trim();
+            if (s === '') return true;
+            const p = parseQty(s);
+            return !!p && p.n === 0;
+        }
+        function activeItems() {
+            return items.filter(i => !isZeroQty(i.qty));
+        }
+        function stepQty(id, dir) {
+            const it = items.find(i => i.id === id);
+            if (!it) return;
+            const p = parseQty(it.qty);
+            if (!p) {
+                it.qty = dir > 0 ? '1' : '0';          // "q.b." o testo libero
+            } else {
+                const u = p.unit.toLowerCase();
+                const step = (u === 'g' || u === 'ml') ? 100 : 1;
+                const n = Math.max(0, Math.round((p.n + dir * step) * 100) / 100);
+                it.qty = n === 0 ? '0' : String(n).replace('.', ',') + (p.unit ? ' ' + p.unit : '');
+            }
+            if (isZeroQty(it.qty)) it.checked = false;
+            saveItems();
+            updateStats();
+            renderList();
+        }
+
+        function setMode(mode) {
+            state.mode = ['compila', 'spesa', 'menu'].includes(mode) ? mode : 'compila';
+            saveSettings();
+            updateModeUI();
+            updateStats();
+            renderList();
+        }
+        function updateModeUI() {
+            const sg = document.getElementById('btn-suggest'), fn = document.getElementById('btn-finish');
+            if (sg) sg.classList.toggle('hidden', state.mode !== 'compila');
+            if (fn) fn.classList.toggle('hidden', state.mode !== 'spesa');
+            const menuMode = state.mode === 'menu';
+            document.getElementById('menu-view').classList.toggle('hidden', !menuMode);
+            document.getElementById('shopping-actions').classList.toggle('hidden', menuMode);
+            document.getElementById('shopping-controls').classList.toggle('hidden', menuMode);
+            document.getElementById('shopping-progress').classList.toggle('hidden', menuMode);
+            document.getElementById('header-print').classList.toggle('hidden', menuMode);
+            document.getElementById('header-add-label').textContent = menuMode ? 'Pasto' : 'Aggiungi';
+            updatePersonsUI();
+            ['compila', 'spesa', 'menu'].forEach(m => {
+                const btn = document.getElementById('mode-' + m);
+                if (!btn) return;
+                btn.className = 'mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer ' + (state.mode === m
+                    ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400');
+            });
+            if (menuMode) renderMenu();
+        }
+
+        /**
+         * Rendering completo dell'app
+         */
+        function renderApp() {
+            updateModeUI();
+            updateCategoryDropdowns();
+            updateStatusButtonsUI();
+            updateStats();
+            renderList();
+        }
+
+        function getOrderedCategories() {
+            const uniqueCategories = new Set(INITIAL_CATEGORIES_ORDER);
+            items.forEach(item => {
+                if (item.category) uniqueCategories.add(item.category);
+            });
+            return Array.from(uniqueCategories);
+        }
+
+        function updateCategoryDropdowns() {
+            const categories = getOrderedCategories();
+            const filterSelect = document.getElementById('category-filter');
+            const currentFilter = state.category;
+
+            const nonEmpty = categories.filter(c => items.some(i => i.category === c)).length;
+            filterSelect.innerHTML = `<option value="ALL">Tutti i reparti (${nonEmpty})</option>`;
+            categories.forEach(cat => {
+                const count = items.filter(i => i.category === cat).length;
+                if (count > 0) {
+                    const opt = document.createElement('option');
+                    opt.value = cat;
+                    opt.textContent = `${cat} (${count})`;
+                    filterSelect.appendChild(opt);
+                }
+            });
+
+            if (Array.from(filterSelect.options).some(o => o.value === currentFilter)) {
+                filterSelect.value = currentFilter;
+            } else {
+                state.category = 'ALL';
+                filterSelect.value = 'ALL';
+            }
+        }
+
+        function updateStats() {
+            const act = activeItems();
+            const total = act.length;
+            const checked = act.filter(i => i.checked).length;
+            const remaining = total - checked;
+            const percent = total > 0 ? Math.round((checked / total) * 100) : 0;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-checked').textContent = checked;
+            document.getElementById('stat-remaining').textContent = remaining;
+            document.getElementById('stat-percent').textContent = `${percent}%`;
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+
+            const subtitle = document.getElementById('header-subtitle');
+            if (state.mode === 'menu') {
+                const count = getMenuDay(false).meals.length;
+                subtitle.textContent = `${formatMenuDate(currentMenuDate || todayStr())} · ${count} ${count === 1 ? 'pasto' : 'pasti'}`;
+            } else if (state.mode === 'compila') {
+                subtitle.textContent = `${items.length} voci in catalogo · ${total} in lista`;
+            } else if (total === 0) {
+                subtitle.textContent = "Nessuna quantità inserita";
+            } else if (remaining === 0) {
+                subtitle.textContent = "Spesa completata! Ottimo lavoro 🎉";
+            } else {
+                subtitle.textContent = `${remaining} ${remaining === 1 ? 'articolo da prendere' : 'articoli da prendere'}`;
+            }
+        }
+
+        function setStatusFilter(status) {
+            state.status = status;
+            updateStatusButtonsUI();
+            renderList();
+        }
+
+        function updateStatusButtonsUI() {
+            document.querySelectorAll('.status-btn').forEach(btn => {
+                const isActive = btn.dataset.status === state.status;
+                if (isActive) {
+                    btn.className = "status-btn flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm";
+                } else {
+                    btn.className = "status-btn flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white";
+                }
+            });
+        }
+
+        function clearSearch() {
+            state.search = '';
+            document.getElementById('search-input').value = '';
+            document.getElementById('clear-search').classList.add('hidden');
+            renderList();
+        }
+
+        function resetFilters() {
+            clearSearch();
+            state.category = 'ALL';
+            document.getElementById('category-filter').value = 'ALL';
+            setStatusFilter('all');
+        }
+
+        /**
+         * Rendering dei reparti e degli articoli
+         */
+        function renderList() {
+            const container = document.getElementById('categories-container');
+            const emptyState = document.getElementById('empty-state');
+            container.innerHTML = '';
+
+            if (state.mode === 'menu') {
+                container.classList.add('hidden');
+                emptyState.classList.add('hidden');
+                return;
+            }
+
+            const query = state.search.trim().toLowerCase();
+
+            // Filtra articoli
+            const filteredItems = items.filter(item => {
+                if (state.printing) return !isZeroQty(item.qty);          // stampa: tutte e sole le voci con quantità > 0
+                if (state.mode === 'spesa' && isZeroQty(item.qty)) return false;
+                if (state.category !== 'ALL' && item.category !== state.category) return false;
+                if (state.status === 'todo' && item.checked) return false;
+                if (state.status === 'done' && !item.checked) return false;
+                if (query) {
+                    const matchName = item.name.toLowerCase().includes(query);
+                    const matchNotes = (item.notes || '').toLowerCase().includes(query);
+                    const matchCat = item.category.toLowerCase().includes(query);
+                    if (!matchName && !matchNotes && !matchCat) return false;
+                }
+                return true;
+            });
+
+            if (filteredItems.length === 0) {
+                container.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                const eBtn = document.getElementById('empty-btn');
+                if (state.mode === 'spesa' && items.length > 0 && activeItems().length === 0) {
+                    document.getElementById('empty-title').textContent = "Nessuna voce in lista";
+                    document.getElementById('empty-text').textContent = "Tutte le quantità sono a 0. Passa a Compila e imposta le quantità di ciò che ti serve.";
+                    eBtn.textContent = "Vai a Compila";
+                    eBtn.onclick = () => setMode('compila');
+                } else if (items.length === 0) {
+                    document.getElementById('empty-title').textContent = "Il catalogo è vuoto";
+                    document.getElementById('empty-text').textContent = "Aggiungi la prima voce per iniziare da zero: resterà salvata per le prossime spese.";
+                    eBtn.textContent = "Aggiungi prodotto";
+                    eBtn.onclick = openAddModal;
+                } else {
+                    document.getElementById('empty-title').textContent = "Nessun articolo trovato";
+                    document.getElementById('empty-text').textContent = "Prova a modificare i filtri di ricerca o aggiungi un nuovo prodotto alla lista.";
+                    eBtn.textContent = "Mostra tutti gli articoli";
+                    eBtn.onclick = resetFilters;
+                }
+                lucide.createIcons();
+                return;
+            }
+
+            container.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            const orderedCategories = getOrderedCategories();
+
+            orderedCategories.forEach(category => {
+                let catItems = filteredItems.filter(i => i.category === category);
+                if (catItems.length === 0) return;
+
+                // Ordina spuntati in fondo se l'opzione è attiva
+                if (state.moveCheckedToBottom) {
+                    catItems = [
+                        ...catItems.filter(i => !i.checked),
+                        ...catItems.filter(i => i.checked)
+                    ];
+                }
+
+                const totalInCat = activeItems().filter(i => i.category === category).length;
+                const checkedInCat = activeItems().filter(i => i.category === category && i.checked).length;
+                const allDone = totalInCat > 0 && checkedInCat === totalInCat;
+                const iconName = CATEGORY_ICONS[category] || 'tag';
+
+                const card = document.createElement('div');
+                card.className = "category-card bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 overflow-hidden flex flex-col";
+
+                // Intestazione Reparto
+                const header = document.createElement('div');
+                header.className = `category-header px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between ${allDone ? 'bg-emerald-50/70 dark:bg-emerald-950/20' : 'bg-slate-50/70 dark:bg-slate-800/40'}`;
+                header.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="no-print w-7 h-7 rounded-lg ${allDone ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400' : 'bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300'} flex items-center justify-center">
+                            <i data-lucide="${iconName}" class="w-4 h-4"></i>
+                        </span>
+                        <h2 class="font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100">${escapeHTML(category)}</h2>
+                    </div>
+                    <span class="no-print text-xs font-semibold px-2.5 py-0.5 rounded-full ${allDone ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">
+                        ${checkedInCat}/${totalInCat}
+                    </span>
+                `;
+                card.appendChild(header);
+
+                // Lista Articoli del reparto
+                const listEl = document.createElement('div');
+                listEl.className = "divide-y divide-slate-100 dark:divide-slate-800/80";
+
+                catItems.forEach(item => {
+                    const row = document.createElement('div');
+                    const zero = isZeroQty(item.qty);
+                    const stepCls = "action-btn no-print w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer";
+                    const minusBtn = state.mode === 'compila' ? `<button type="button" aria-label="Diminuisci" onclick="stepQty('${item.id}', -1)" class="${stepCls}"><i data-lucide="minus" class="w-4 h-4"></i></button>` : '';
+                    const plusBtn = state.mode === 'compila' ? `<button type="button" aria-label="Aumenta" onclick="stepQty('${item.id}', 1)" class="${stepCls}"><i data-lucide="plus" class="w-4 h-4"></i></button>` : '';
+                    row.className = `item-row group flex items-center justify-between gap-2 px-3.5 py-2.5 transition cursor-pointer select-none ${zero ? 'opacity-50' : ''} ${
+                        item.checked 
+                            ? 'bg-slate-50/60 dark:bg-slate-900/40' 
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                    }`;
+
+                    // Cliccando sulla riga si spunta/despunta l'articolo
+                    row.onclick = (e) => {
+                        if (state.mode !== 'spesa' || e.target.closest('.action-btn')) return;
+                        toggleItemCheck(item.id);
+                    };
+
+                    row.innerHTML = `
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <!-- Checkbox Schermo -->
+                            ${state.mode === 'spesa' ? `<button type="button" aria-label="Segna come preso"
+                                class="no-print custom-checkbox w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 cursor-pointer ${
+                                    item.checked
+                                        ? 'bg-emerald-500 border-emerald-500 text-white'
+                                        : 'border-slate-300 dark:border-slate-600 group-hover:border-emerald-500 bg-white dark:bg-slate-800'
+                                }">
+                                ${item.checked ? '<i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>' : ''}
+                            </button>` : ''}
+
+                            <!-- Quadratino Stampa A4 -->
+                            <span class="print-checkbox hidden">${item.checked ? '✓' : ''}</span>
+
+                            <!-- Testo e Note -->
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-baseline gap-2 flex-wrap">
+                                    <span class="text-sm sm:text-[15px] font-medium leading-snug ${
+                                        item.checked 
+                                            ? 'item-checked-text line-through text-slate-400 dark:text-slate-500' 
+                                            : 'text-slate-800 dark:text-slate-100'
+                                    }">${escapeHTML(item.name)}</span>
+                                    ${item.checked ? '<span class="no-print text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400">Preso</span>' : ''}
+                                </div>
+                                ${item.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHTML(item.notes)}</p>` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Quantità e Pulsanti Modifica/Elimina -->
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${minusBtn}<span class="item-qty-badge text-xs font-semibold px-2.5 py-1 rounded-lg ${
+                                item.checked
+                                    ? 'bg-slate-100 text-slate-400 dark:bg-slate-800/60 dark:text-slate-500'
+                                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60'
+                            }">
+                                ${escapeHTML(item.qty || 'q.b.')}
+                            </span>${plusBtn}
+
+                            <div class="no-print flex items-center gap-0.5 ml-1">
+                                <button type="button" onclick="openEditModal('${item.id}')" title="Modifica articolo"
+                                    class="action-btn p-2 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 dark:hover:text-blue-400 transition cursor-pointer">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                ${state.mode === 'compila' ? `<button type="button" onclick="confirmDeleteItem('${item.id}')" title="Elimina articolo"
+                                    class="action-btn p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 transition cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                    listEl.appendChild(row);
+                });
+
+                card.appendChild(listEl);
+                container.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        /**
+         * Azioni sugli articoli
+         */
+        function toggleItemCheck(id) {
+            const idx = items.findIndex(i => i.id === id);
+            if (idx === -1) return;
+            items[idx].checked = !items[idx].checked;
+            saveItems();
+            updateStats();
+            renderList();
+        }
+
+        function uncheckAll() {
+            const hasChecked = items.some(i => i.checked);
+            if (!hasChecked) {
+                showToast("Nessun articolo risulta spuntato");
+                return;
+            }
+            items.forEach(i => i.checked = false);
+            saveItems();
+            updateStats();
+            renderList();
+            showToast("Tutti gli articoli sono stati deselezionati");
+        }
+
+        /**
+         * Modale Aggiungi / Modifica
+         */
+        function populateModalCategories(selectedCategory = null) {
+            const select = document.getElementById('form-category');
+            const categories = getOrderedCategories();
+            select.innerHTML = '';
+
+            categories.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat;
+                opt.textContent = cat;
+                select.appendChild(opt);
+            });
+
+            const customOpt = document.createElement('option');
+            customOpt.value = '__NEW__';
+            customOpt.textContent = '+ Crea nuovo reparto...';
+            select.appendChild(customOpt);
+
+            if (selectedCategory && categories.includes(selectedCategory)) {
+                select.value = selectedCategory;
+            } else if (state.category !== 'ALL' && categories.includes(state.category)) {
+                select.value = state.category;
+            } else {
+                select.value = categories[0] || '__NEW__';
+            }
+
+            handleCategorySelectChange();
+        }
+
+        function handleCategorySelectChange() {
+            const select = document.getElementById('form-category');
+            const wrapper = document.getElementById('custom-category-wrapper');
+            const input = document.getElementById('form-custom-category');
+
+            if (select.value === '__NEW__') {
+                wrapper.classList.remove('hidden');
+                input.required = true;
+            } else {
+                wrapper.classList.add('hidden');
+                input.required = false;
+                input.value = '';
+            }
+        }
+
+        function setQuickQty(val) {
+            document.getElementById('form-qty').value = val;
+        }
+
+        function openAddModal() {
+            document.getElementById('modal-title').textContent = "Aggiungi Prodotto";
+            document.getElementById('edit-item-id').value = "";
+            document.getElementById('form-name').value = "";
+            document.getElementById('form-qty').value = "1";
+            document.getElementById('form-notes').value = "";
+            populateModalCategories();
+
+            const modal = document.getElementById('item-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('form-name').focus(), 50);
+        }
+
+        function openEditModal(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            document.getElementById('modal-title').textContent = "Modifica Prodotto";
+            document.getElementById('edit-item-id').value = item.id;
+            document.getElementById('form-name').value = item.name;
+            document.getElementById('form-qty').value = item.qty || "q.b.";
+            document.getElementById('form-notes').value = item.notes || "";
+            populateModalCategories(item.category);
+
+            const modal = document.getElementById('item-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('form-name').focus(), 50);
+        }
+
+        function closeItemModal() {
+            const modal = document.getElementById('item-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function addNewItem({ category, name, qty, notes }) {
+            items.push({
+                id: 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+                category, name, qty, notes, checked: false
+            });
+            showToast(`"${name}" aggiunto a ${category}`);
+        }
+
+        function finishSave() {
+            saveItems();
+            closeItemModal();
+            renderApp();
+        }
+
+        function askDuplicate(dup, data) {
+            openConfirmModal(
+                "Voce già presente",
+                `"${dup.name}" esiste già in ${dup.category} (quantità attuale: ${dup.qty || 'q.b.'}). Cosa vuoi fare?`,
+                `Imposta quantità ${data.qty}`,
+                () => {
+                    dup.qty = data.qty;
+                    if (data.notes) dup.notes = data.notes;
+                    showToast(`"${dup.name}": quantità impostata a ${data.qty}`);
+                    finishSave();
+                }
+            );
+            document.getElementById('confirm-execute-btn').className = "px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition cursor-pointer";
+            const alt = document.getElementById('confirm-alt-btn');
+            alt.textContent = "Aggiungi comunque";
+            alt.classList.remove('hidden');
+            alt.onclick = () => {
+                addNewItem(data);
+                closeConfirmModal();
+                finishSave();
+            };
+        }
+
+        function saveItemForm(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-item-id').value;
+            const catSelect = document.getElementById('form-category').value;
+            const customCat = document.getElementById('form-custom-category').value.trim();
+            const category = catSelect === '__NEW__' ? (customCat || 'Altro') : catSelect;
+
+            const name = document.getElementById('form-name').value.trim();
+            const qty = document.getElementById('form-qty').value.trim() || 'q.b.';
+            const notes = document.getElementById('form-notes').value.trim();
+
+            if (!name) return;
+
+            if (editId) {
+                const idx = items.findIndex(i => i.id === editId);
+                if (idx !== -1) {
+                    items[idx] = { ...items[idx], category, name, qty, notes };
+                    showToast(`"${name}" aggiornato`);
+                }
+            } else if (items.some(i => i.category === category && i.name.toLowerCase() === name.toLowerCase())) {
+                const dup = items.find(i => i.category === category && i.name.toLowerCase() === name.toLowerCase());
+                askDuplicate(dup, { category, name, qty, notes });
+                return;   // il modulo resta aperto finché non scegli
+            } else {
+                addNewItem({ category, name, qty, notes });
+            }
+
+            saveItems();
+            closeItemModal();
+            renderApp();
+        }
+
+        /**
+         * Gestione Conferme ed Eliminazioni
+         */
+        let pendingConfirmCallback = null;
+
+        function openConfirmModal(title, message, btnText, callback) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const btn = document.getElementById('confirm-execute-btn');
+            btn.textContent = btnText;
+            pendingConfirmCallback = callback;
+
+            btn.onclick = () => {
+                if (pendingConfirmCallback) pendingConfirmCallback();
+                closeConfirmModal();
+            };
+
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            pendingConfirmCallback = null;
+            const alt = document.getElementById('confirm-alt-btn');
+            alt.classList.add('hidden');
+            alt.onclick = null;
+            document.getElementById('confirm-execute-btn').className = "px-4 py-2 text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-sm transition cursor-pointer";
+        }
+
+        function confirmDeleteItem(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            openConfirmModal(
+                "Elimina voce dal catalogo",
+                `Vuoi rimuovere "${item.name}" dal catalogo? Sparirà anche dalle prossime spese.`,
+                "Elimina",
+                () => {
+                    items = items.filter(i => i.id !== id);
+                    saveItems();
+                    renderApp();
+                    showToast(`"${item.name}" eliminato`);
+                }
+            );
+        }
+
+        function confirmAction(type) {
+            if (type === 'resetQty') {
+                const n = activeItems().length;
+                if (n === 0 && !items.some(i => i.checked)) {
+                    showToast("Tutte le quantità sono già a 0");
+                    return;
+                }
+                openConfirmModal(
+                    "Azzera quantità",
+                    `Le ${n} voci in lista passano a quantità 0 e le spunte vengono tolte. Il catalogo di ${items.length} voci resta.`,
+                    "Azzera",
+                    () => {
+                        items.forEach(i => { i.qty = '0'; i.checked = false; });
+                        saveItems();
+                        renderApp();
+                        showToast("Nuova spesa: quantità azzerate");
+                    }
+                );
+            } else if (type === 'clearAll') {
+                const doClear = () => {
+                    items = [];
+                    saveItems();
+                    resetFilters();
+                    renderApp();
+                    showToast("Catalogo vuoto pronto");
+                };
+                if (items.length === 0) { showToast("Il catalogo è già vuoto"); return; }
+                openConfirmModal(
+                    "Svuota catalogo",
+                    `Verranno eliminate TUTTE le ${items.length} voci del catalogo, comprese quelle che hai aggiunto. Se vuoi tenerle, prima scarica il backup JSON. Continuare?`,
+                    "Svuota catalogo",
+                    doClear
+                );
+            } else if (type === 'resetDefault') {
+                openConfirmModal(
+                    "Ripristina lista iniziale",
+                    "Tutte le modifiche attuali verranno sostituite con il catalogo di partenza (353 voci, quantità a 0). Continuare?",
+                    "Ripristina",
+                    () => {
+                        items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+                        saveItems();
+                        resetFilters();
+                        renderApp();
+                        showToast("Catalogo di partenza ripristinato");
+                    }
+                );
+            }
+        }
+
+        /**
+         * Export / Import JSON
+         */
+        function exportJSON() {
+            const dataStr = JSON.stringify(items, null, 2);
+            const blob = new Blob([dataStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `lista_spesa_${dateStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("Backup JSON scaricato");
+        }
+
+        function applyData(obj) {
+            const arr = Array.isArray(obj) ? obj : (obj && Array.isArray(obj.items) ? obj.items : null);
+            if (!arr || !arr.every(i => i && i.name && i.category)) return false;
+            items = arr.map((item, index) => ({
+                id: `imp-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+                category: String(item.category),
+                name: String(item.name),
+                qty: (item.qty == null || String(item.qty).trim() === '') ? 'q.b.' : String(item.qty),
+                notes: String(item.notes || ''),
+                checked: Boolean(item.checked)
+            }));
+            if (!Array.isArray(obj)) {
+                if (Array.isArray(obj.history)) { history = obj.history.filter(e => e && e.d && e.k && e.q > 0); saveHistory(); }
+                if (obj.menu && typeof obj.menu === 'object') { menuData = normalizeMenuData(obj.menu); saveMenuData(); }
+                if (obj.persons) { state.persons = Math.min(4, Math.max(1, parseInt(obj.persons) || 2)); saveSettings(); }
+            }
+            saveItems();
+            renderApp();
+            return items.length;
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const n = applyData(JSON.parse(e.target.result));
+                    showToast(n === false ? "Formato file JSON non valido" : `Importati ${n} articoli con successo`);
+                } catch (err) {
+                    showToast("Errore durante la lettura del file");
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * Esportazione EXCEL (.xlsx)
+         */
+        function exportExcel() {
+            if (typeof XLSX === 'undefined') {
+                showToast("Libreria Excel non caricata, verifica la connessione");
+                return;
+            }
+
+            const orderedCategories = getOrderedCategories();
+            const rows = [
+                ["Reparto", "Prodotto", "Quantità", "Note", "Stato"]
+            ];
+
+            orderedCategories.forEach(cat => {
+                const catItems = activeItems().filter(i => i.category === cat);
+                catItems.forEach(item => {
+                    rows.push([
+                        item.category,
+                        item.name,
+                        item.qty || "q.b.",
+                        item.notes || "",
+                        item.checked ? "Preso" : "Da comprare"
+                    ]);
+                });
+            });
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [
+                { wch: 26 },
+                { wch: 30 },
+                { wch: 12 },
+                { wch: 28 },
+                { wch: 14 }
+            ];
+            XLSX.utils.book_append_sheet(wb, ws, "Lista della Spesa");
+
+            const summaryRows = [
+                ["Reparto", "Totale Articoli", "Presi", "Da Comprare"]
+            ];
+            orderedCategories.forEach(cat => {
+                const catItems = activeItems().filter(i => i.category === cat);
+                if (catItems.length > 0) {
+                    const done = catItems.filter(i => i.checked).length;
+                    summaryRows.push([cat, catItems.length, done, catItems.length - done]);
+                }
+            });
+            const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+            wsSummary['!cols'] = [{ wch: 26 }, { wch: 16 }, { wch: 12 }, { wch: 16 }];
+            XLSX.utils.book_append_sheet(wb, wsSummary, "Riepilogo Reparti");
+
+            const dateStr = new Date().toISOString().slice(0, 10);
+            XLSX.writeFile(wb, `lista_spesa_${dateStr}.xlsx`);
+            showToast("File Excel (.xlsx) scaricato");
+        }
+
+        /**
+         * Esportazione PDF (.pdf)
+         */
+        function exportPDF() {
+            if (typeof html2pdf === 'undefined') {
+                showToast("Libreria PDF non caricata, verifica la connessione");
+                return;
+            }
+
+            showToast("Generazione PDF in corso...");
+            const orderedCategories = getOrderedCategories();
+            const dateStr = new Date().toLocaleDateString('it-IT', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+            const total = activeItems().length;
+            const remaining = activeItems().filter(i => !i.checked).length;
+
+            const wrapper = document.createElement('div');
+            wrapper.style.fontFamily = "'Inter', Arial, sans-serif";
+            wrapper.style.color = "#0f172a";
+            wrapper.style.padding = "10px";
+            wrapper.style.background = "#ffffff";
+
+            const cards = [];
+            orderedCategories.forEach(cat => {
+                const catItems = activeItems().filter(i => i.category === cat);
+                if (catItems.length === 0) return;
+
+                const itemsHTML = catItems.map(item => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border-bottom:1px solid #e2e8f0;font-size:10px;">
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span style="display:inline-block;width:10px;height:10px;border:1px solid #334155;border-radius:2px;text-align:center;line-height:9px;font-size:8px;font-weight:bold;">${item.checked ? '✓' : ''}</span>
+                            <span style="${item.checked ? 'text-decoration:line-through;color:#64748b;' : 'font-weight:500;'}">${escapeHTML(item.name)}</span>
+                            ${item.notes ? `<span style="color:#64748b;font-size:9px;">(${escapeHTML(item.notes)})</span>` : ''}
+                        </div>
+                        <span style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;padding:1px 6px;font-size:9px;font-weight:600;">${escapeHTML(item.qty || 'q.b.')}</span>
+                    </div>
+                `).join('');
+
+                cards.push({ n: catItems.length, html: `
+                    <div class="pdf-card" style="break-inside:avoid;page-break-inside:avoid;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;overflow:hidden;">
+                        <div style="background:#f1f5f9;padding:5px 8px;font-weight:700;font-size:11px;border-bottom:1px solid #cbd5e1;color:#0f172a;">
+                            ${escapeHTML(cat)} (${catItems.length})
+                        </div>
+                        <div>${itemsHTML}</div>
+                    </div>
+                ` });
+            });
+
+            const cols = [[], []];
+            const weights = [0, 0];
+            cards.forEach(c => {
+                const k = weights[0] <= weights[1] ? 0 : 1;
+                cols[k].push(c.html);
+                weights[k] += c.n + 2;
+            });
+            const sectionsHTML = cols.map(c => `<div style="flex:1;min-width:0;">${c.join('')}</div>`).join('');
+
+            wrapper.innerHTML = `
+                <div style="border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;">
+                    <div>
+                        <h1 style="margin:0;font-size:18px;font-weight:800;letter-spacing:-0.3px;">LISTA DELLA SPESA</h1>
+                        <p style="margin:2px 0 0 0;font-size:10px;color:#475569;">Totale: ${total} articoli (${remaining} da comprare)</p>
+                    </div>
+                    <div style="text-align:right;font-size:10px;color:#475569;">
+                        ${escapeHTML(dateStr.charAt(0).toUpperCase() + dateStr.slice(1))}
+                    </div>
+                </div>
+                <div style="display:flex;gap:14px;align-items:flex-start;">
+                    ${sectionsHTML}
+                </div>
+            `;
+
+            const fileDate = new Date().toISOString().slice(0, 10);
+            const opt = {
+                margin: [8, 10, 8, 10],
+                filename: `lista_spesa_${fileDate}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'], avoid: '.pdf-card' }
+            };
+
+            html2pdf().set(opt).from(wrapper).save().then(() => {
+                showToast("File PDF (.pdf) scaricato");
+            });
+        }
+
+        /**
+         * Esportazione DOCX (.docx)
+         */
+        async function exportDOCX() {
+            if (typeof window.docx === 'undefined') {
+                showToast("Libreria DOCX non caricata, verifica la connessione");
+                return;
+            }
+
+            const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType } = window.docx;
+            const orderedCategories = getOrderedCategories();
+            const dateStr = new Date().toLocaleDateString('it-IT', {
+                day: '2-digit', month: '2-digit', year: 'numeric'
+            });
+
+            const children = [
+                new Paragraph({
+                    children: [
+                        new TextRun({ text: "LISTA DELLA SPESA", bold: true, size: 32, color: "0F172A" })
+                    ],
+                    spacing: { after: 80 }
+                }),
+                new Paragraph({
+                    children: [
+                        new TextRun({
+                            text: `Data: ${dateStr}  •  Totale articoli: ${activeItems().length} (${activeItems().filter(i => !i.checked).length} da comprare)`,
+                            size: 20,
+                            color: "475569"
+                        })
+                    ],
+                    spacing: { after: 240 }
+                })
+            ];
+
+            orderedCategories.forEach(cat => {
+                const catItems = activeItems().filter(i => i.category === cat);
+                if (catItems.length === 0) return;
+
+                children.push(
+                    new Paragraph({
+                        children: [
+                            new TextRun({ text: cat.toUpperCase(), bold: true, size: 22, color: "059669" })
+                        ],
+                        spacing: { before: 200, after: 80 }
+                    })
+                );
+
+                const tableRows = [
+                    new TableRow({
+                        tableHeader: true,
+                        children: [
+                            new TableCell({
+                                width: { size: 10, type: WidthType.PERCENTAGE },
+                                shading: { fill: "F1F5F9", type: ShadingType.CLEAR },
+                                children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Stato", bold: true, size: 18 })] })]
+                            }),
+                            new TableCell({
+                                width: { size: 45, type: WidthType.PERCENTAGE },
+                                shading: { fill: "F1F5F9", type: ShadingType.CLEAR },
+                                children: [new Paragraph({ children: [new TextRun({ text: "Prodotto", bold: true, size: 18 })] })]
+                            }),
+                            new TableCell({
+                                width: { size: 18, type: WidthType.PERCENTAGE },
+                                shading: { fill: "F1F5F9", type: ShadingType.CLEAR },
+                                children: [new Paragraph({ children: [new TextRun({ text: "Quantità", bold: true, size: 18 })] })]
+                            }),
+                            new TableCell({
+                                width: { size: 27, type: WidthType.PERCENTAGE },
+                                shading: { fill: "F1F5F9", type: ShadingType.CLEAR },
+                                children: [new Paragraph({ children: [new TextRun({ text: "Note", bold: true, size: 18 })] })]
+                            })
+                        ]
+                    })
+                ];
+
+                catItems.forEach(item => {
+                    tableRows.push(
+                        new TableRow({
+                            children: [
+                                new TableCell({
+                                    width: { size: 10, type: WidthType.PERCENTAGE },
+                                    children: [new Paragraph({
+                                        alignment: AlignmentType.CENTER,
+                                        children: [new TextRun({ text: item.checked ? "☑" : "☐", size: 20 })]
+                                    })]
+                                }),
+                                new TableCell({
+                                    width: { size: 45, type: WidthType.PERCENTAGE },
+                                    children: [new Paragraph({
+                                        children: [new TextRun({
+                                            text: item.name,
+                                            size: 20,
+                                            strike: item.checked,
+                                            color: item.checked ? "64748B" : "0F172A"
+                                        })]
+                                    })]
+                                }),
+                                new TableCell({
+                                    width: { size: 18, type: WidthType.PERCENTAGE },
+                                    children: [new Paragraph({
+                                        children: [new TextRun({ text: item.qty || "q.b.", bold: true, size: 20 })]
+                                    })]
+                                }),
+                                new TableCell({
+                                    width: { size: 27, type: WidthType.PERCENTAGE },
+                                    children: [new Paragraph({
+                                        children: [new TextRun({ text: item.notes || "", size: 18, color: "64748B" })]
+                                    })]
+                                })
+                            ]
+                        })
+                    );
+                });
+
+                children.push(
+                    new Table({
+                        width: { size: 100, type: WidthType.PERCENTAGE },
+                        rows: tableRows,
+                        borders: {
+                            top: { style: BorderStyle.SINGLE, size: 1, color: "CBD5E1" },
+                            bottom: { style: BorderStyle.SINGLE, size: 1, color: "CBD5E1" },
+                            left: { style: BorderStyle.SINGLE, size: 1, color: "CBD5E1" },
+                            right: { style: BorderStyle.SINGLE, size: 1, color: "CBD5E1" },
+                            insideHorizontal: { style: BorderStyle.SINGLE, size: 1, color: "E2E8F0" },
+                            insideVertical: { style: BorderStyle.SINGLE, size: 1, color: "E2E8F0" }
+                        }
+                    })
+                );
+            });
+
+            const doc = new Document({
+                sections: [{ children }]
+            });
+
+            const blob = await Packer.toBlob(doc);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const fileDate = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `lista_spesa_${fileDate}.docx`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("File Word (.docx) scaricato");
+        }
+
+        /**
+         * Stampa A4
+         */
+        function printList() {
+            window.print();
+        }
+
+        function preparePrint() {
+            const now = new Date();
+            const formattedDate = now.toLocaleDateString('it-IT', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+            document.getElementById('print-date').textContent = formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1);
+
+            const total = activeItems().length;
+            const remaining = activeItems().filter(i => !i.checked).length;
+            document.getElementById('print-summary-text').textContent = `Totale: ${total} articoli (${remaining} da comprare)`;
+        }
+
+        /**
+         * Utility
+         */
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex', 'toast-enter');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex', 'toast-enter');
+            }, 2600);
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // === SHIM ANDROID WEBVIEW ===
+        // Nel WebView i download di blob e window.print() non funzionano da soli: li gira al guscio nativo.
+        (function () {
+            if (!(NS && typeof NS.fileInizia === 'function')) return;
+            function b64(u8) {
+                let s = '';
+                for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+                return btoa(s);
+            }
+            async function salvaBlob(a) {
+                const nome = a.download || 'file';
+                const risposta = fetch(a.href);          // avviata subito: il blob può essere revocato subito dopo il click
+                try {
+                    const blob = await (await risposta).blob();
+                    const buf = new Uint8Array(await blob.arrayBuffer());
+                    if (!NS.fileInizia(nome, blob.type || 'application/octet-stream')) throw new Error('Impossibile creare il file');
+                    const PEZZO = 3 * 65536;             // multiplo di 3: i pezzi in base64 si possono concatenare
+                    for (let i = 0; i < buf.length; i += PEZZO) {
+                        if (!NS.fileAggiungi(b64(buf.subarray(i, i + PEZZO)))) throw new Error('Scrittura interrotta');
+                    }
+                    if (!NS.fileFine()) throw new Error('Chiusura del file non riuscita');
+                    showToast('Salvato in Download/ListaSpesa: ' + nome);
+                } catch (e) { console.error(e); showToast('Salvataggio non riuscito'); }
+            }
+            const clickOrig = HTMLAnchorElement.prototype.click;
+            HTMLAnchorElement.prototype.click = function () {
+                if (this.download && /^blob:/.test(this.href)) { salvaBlob(this); return; }
+                return clickOrig.call(this);
+            };
+            const dispatchOrig = EventTarget.prototype.dispatchEvent;
+            EventTarget.prototype.dispatchEvent = function (ev) {
+                if (this instanceof HTMLAnchorElement && ev && ev.type === 'click' && this.download && /^blob:/.test(this.href)) { salvaBlob(this); return true; }
+                return dispatchOrig.call(this, ev);
+            };
+            window.print = function () {
+                window.dispatchEvent(new Event('beforeprint'));
+                setTimeout(() => {
+                    NS.stampa();
+                    setTimeout(() => window.dispatchEvent(new Event('afterprint')), 45000);
+                }, 300);
+            };
+        })();
+    </script>
+<script src="cloud-ai.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>

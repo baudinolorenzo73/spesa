@@ -1,0 +1,50 @@
+LISTA DELLA SPESA v6.3.0 - PWA, Android e Windows
+=================================================
+
+Per la descrizione completa del funzionamento e dei comportamenti da controllare,
+leggi README.md.
+
+CONTENUTO
+- PWA installabile e offline: file web direttamente alla radice.
+- Android Java/WebView: modulo app, Android 7 o successivo.
+- Windows .NET 8/WebView2: progetto windows, build x64.
+- Workflow GitHub Actions per APK ed EXE.
+- Menu giornaliero: più persone, diete, pasti e ingredienti collegati alla spesa.
+- Google Drive: sincronizzazione manuale della PWA nel browser, con Client ID OAuth personale.
+- Gemini API: proposta modificabile di ingredienti e quantità per i pasti; chiave personale per richiesta.
+
+PUBBLICARE CON PUBBLICA
+1. In Pubblica scegli questo ZIP e «Pubblica su GitHub».
+2. Usa un repository dedicato, es. proprietario/lista-spesa.
+3. Se Pubblica rileva una cartella esterna, scegli «Usa sempre il contenuto della cartella».
+4. Conserva i workflow già pubblicati e il file protetto .nojekyll.
+5. Non usare «Rendi il sito installabile»: manifest e service worker sono già presenti.
+
+URL previsto:
+https://PROPRIETARIO.github.io/lista-spesa/index.html
+
+COMPILARE APK ED EXE
+Dopo la pubblicazione, GitHub -> Actions:
+- «Build Android APK» produce l'APK di prova.
+- «Build Windows EXE» produce il pacchetto Windows x64.
+
+Apri l'esecuzione conclusa e scarica il file dalla sezione Artifacts.
+Per Windows estrai tutto il pacchetto: ListaSpesa.exe usa la cartella www inclusa.
+
+APK FIRMATO AGGIORNABILE
+La build di prova può richiedere la disinstallazione della versione precedente.
+Per aggiornamenti senza disinstallare, configura una sola chiave di firma nei Secrets del repository:
+- ANDROID_KEYSTORE_BASE64
+- ANDROID_KEYSTORE_PASSWORD
+- ANDROID_KEY_ALIAS
+- ANDROID_KEY_PASSWORD
+
+Il workflow produrrà anche l'APK release firmato. Conserva la chiave: senza la stessa chiave non potrai aggiornare l'app installata.
+
+DATI
+Questo rilascio azzera una volta tutte le quantità e gli articoli spuntati.
+Le modifiche successive restano salvate localmente. Excel, PDF, Word e backup finiscono in Download/ListaSpesa.
+
+WINDOWS
+Richiede Microsoft Edge WebView2 Runtime, normalmente già presente in Windows 11.
+I dati dell'app restano nel profilo locale dell'utente anche aggiornando il programma.

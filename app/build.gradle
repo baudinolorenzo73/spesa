@@ -1,0 +1,58 @@
+plugins { id 'com.android.application' }
+
+// Versione: passata dai workflow (-PvNome / -PvCodice) leggendo versione.json.
+def vNome = project.findProperty('vNome') ?: '6.3.0'
+def vCodice = (project.findProperty('vCodice') ?: '60300') as int
+
+// Firma di rilascio: letta dalle variabili d'ambiente (segreti di GitHub). Senza, si compila solo l'APK di prova.
+def ksPath = System.getenv('KEYSTORE_PATH')
+
+android {
+    namespace 'it.lollo.listaspesa'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'it.lollo.listaspesa'
+        minSdk 24
+        targetSdk 35
+        versionCode vCodice
+        versionName vNome
+    }
+    signingConfigs {
+        if (ksPath) {
+            rilascio {
+                storeFile file(ksPath)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksPath) signingConfig signingConfigs.rilascio
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.documentfile:documentfile:1.0.1'
+}
+
+// La PWA alla radice è la sorgente unica. Prima della build viene copiata negli asset Android.
+tasks.register('syncWebAssets', Sync) {
+    from(rootProject.projectDir) {
+        include 'index.html', 'manifest.webmanifest', 'pwa.js', 'cloud-ai.js', 'sw.js', 'versione.js'
+        include 'icone/**', 'lib/**'
+    }
+    into(layout.projectDirectory.dir('src/main/assets/www'))
+}
+
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('syncWebAssets')
+}

@@ -181,7 +181,7 @@
                     <div>
                         <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.3</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.4</span></p>
                     </div>
                 </div>
 
@@ -191,8 +191,8 @@
                         <i data-lucide="plus" class="w-4 h-4"></i>
                         <span id="header-add-label">Aggiungi</span>
                     </button>
-                    <button onclick="openAppConfig()" id="config-toggle" title="Configurazione" aria-label="Configurazione" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
-                        <i data-lucide="settings" class="w-4 h-4"></i>
+                    <button onclick="openAppConfig()" id="config-toggle" title="Configurazione" aria-label="Configurazione" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm transition cursor-pointer">
+                        <span aria-hidden="true">⚙</span><span class="hidden sm:inline">Config</span>
                     </button>
                 </div>
             </div>
@@ -219,9 +219,9 @@
 
         <!-- MODALITÀ: COMPILA / SPESA / MENU GIORNALIERO -->
         <div class="no-print flex bg-slate-200 dark:bg-slate-800 p-1 rounded-2xl mb-4">
-            <button id="mode-compila" onclick="setMode('compila')">✏️ Compila</button>
-            <button id="mode-spesa" onclick="setMode('spesa')">🛒 Spesa</button>
-            <button id="mode-menu" onclick="setMode('menu')">🍽️ Menu</button>
+            <button id="mode-compila" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('compila')">✏️ Compila</button>
+            <button id="mode-spesa" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('spesa')">🛒 Spesa</button>
+            <button id="mode-menu" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('menu')">🍽️ Menu</button>
         </div>
 
         <!-- MENU GIORNALIERO -->
@@ -976,7 +976,8 @@
             moveCheckedToBottom: true,
             darkMode: false,
             persons: 2,        // 1..4: scala le quantità suggerite
-            mode: 'compila',   // 'compila' | 'spesa' | 'menu'
+            mode: 'spesa',     // modalità attiva
+            startMode: 'spesa',// schermata iniziale configurabile
             printing: false
         };
 
@@ -1028,7 +1029,8 @@
                 if (savedSettings) {
                     const parsedSettings = JSON.parse(savedSettings);
                     state.moveCheckedToBottom = parsedSettings.moveCheckedToBottom ?? true;
-                    state.mode = ['compila', 'spesa', 'menu'].includes(parsedSettings.mode) ? parsedSettings.mode : 'compila';
+                    state.startMode = ['compila', 'spesa', 'menu'].includes(parsedSettings.startMode) ? parsedSettings.startMode : 'spesa';
+                    state.mode = state.startMode;
                     state.persons = Math.min(4, Math.max(1, parseInt(parsedSettings.persons) || 2));
                     state.darkMode = parsedSettings.darkMode ?? window.matchMedia('(prefers-color-scheme: dark)').matches;
                 } else {
@@ -1058,6 +1060,7 @@
                     moveCheckedToBottom: state.moveCheckedToBottom,
                     darkMode: state.darkMode,
                     mode: state.mode,
+                    startMode: state.startMode,
                     persons: state.persons
                 }));
             } catch (e) {
@@ -1141,7 +1144,7 @@
             lista: () => items,
             storico: () => history,
             menu: () => menuData,
-            impostazioni: () => ({ seedVersion: SEED_VERSION, persons: state.persons, mode: state.mode, darkMode: state.darkMode, moveCheckedToBottom: state.moveCheckedToBottom })
+            impostazioni: () => ({ seedVersion: SEED_VERSION, persons: state.persons, mode: state.mode, startMode: state.startMode, darkMode: state.darkMode, moveCheckedToBottom: state.moveCheckedToBottom })
         };
         function scheduleServerWrite() {
             clearTimeout(srvTimer);
@@ -1956,7 +1959,8 @@
             document.getElementById('shopping-actions').classList.toggle('hidden', menuMode);
             document.getElementById('shopping-controls').classList.toggle('hidden', menuMode);
             document.getElementById('shopping-progress').classList.toggle('hidden', menuMode);
-            document.getElementById('header-print').classList.toggle('hidden', menuMode);
+            const headerPrint = document.getElementById('header-print');
+            if (headerPrint) headerPrint.classList.toggle('hidden', menuMode);
             document.getElementById('header-add-label').textContent = menuMode ? 'Pasto' : 'Aggiungi';
             updatePersonsUI();
             ['compila', 'spesa', 'menu'].forEach(m => {
@@ -2974,12 +2978,21 @@
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.3</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.4</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
 
         <div class="grid gap-3">
+            <label class="block text-sm font-semibold">
+                Schermata iniziale
+                <select id="config-start-mode" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                    <option value="spesa">Spesa</option>
+                    <option value="compila">Compila</option>
+                    <option value="menu">Menu giornaliero</option>
+                </select>
+            </label>
+
             <label class="block text-sm font-semibold">
                 Persone predefinite
                 <select id="config-persons" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
@@ -3046,12 +3059,14 @@
     function modalConfig() { return document.getElementById('app-config-modal'); }
 
     window.syncAppConfig = function () {
+        var iniziale = document.getElementById('config-start-mode');
         var persone = document.getElementById('config-persons');
         var ordine = document.getElementById('config-move-checked');
+        if (iniziale && typeof state !== 'undefined') iniziale.value = state.startMode || 'spesa';
         if (persone && typeof state !== 'undefined') persone.value = String(state.persons || 2);
         if (ordine && typeof state !== 'undefined') ordine.checked = state.moveCheckedToBottom !== false;
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.3';
+            el.textContent = self.VERSIONE || '6.3.4';
         });
     };
 
@@ -3072,8 +3087,11 @@
     };
 
     window.saveAppConfig = function () {
+        var iniziale = document.getElementById('config-start-mode').value;
         var persone = Math.min(4, Math.max(1, parseInt(document.getElementById('config-persons').value, 10) || 2));
         var ordine = document.getElementById('config-move-checked').checked;
+        state.startMode = ['compila', 'spesa', 'menu'].includes(iniziale) ? iniziale : 'spesa';
+        state.mode = state.startMode;
         setPersons(persone);
         state.moveCheckedToBottom = ordine;
         var principale = document.getElementById('move-checked-bottom');

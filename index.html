@@ -31,6 +31,63 @@
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
+        /* Config: scorrimento touch e colori indipendenti dal CSS generato. */
+        body.config-open { overflow: hidden; }
+        body.config-open #barra-installazione-pwa { display: none !important; }
+        #app-config-modal.config-overlay {
+            z-index: 100000;
+            align-items: flex-start;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.58);
+            padding: max(0.75rem, env(safe-area-inset-top)) 1rem max(0.75rem, env(safe-area-inset-bottom));
+        }
+        #app-config-panel {
+            max-height: calc(100vh - 1.5rem);
+            max-height: calc(100dvh - 1.5rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+        .config-grid-2, .config-grid-4 { display: grid; gap: 0.5rem; }
+        .config-grid-2 { grid-template-columns: 1fr; }
+        .config-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        @media (min-width: 640px) {
+            .config-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .config-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .config-span-2 { grid-column: span 2 / span 2; }
+        }
+        .config-action {
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            text-align: center;
+            color: #0f172a;
+            background: #e2e8f0;
+        }
+        .config-action:disabled { opacity: 0.65; cursor: default; }
+        .config-green { background: #d1fae5; color: #065f46; }
+        .config-green-strong { background: #059669; color: #ffffff; }
+        .config-blue { background: #dbeafe; color: #1e40af; }
+        .config-violet { background: #ede9fe; color: #5b21b6; }
+        .config-amber { background: #fef3c7; color: #92400e; }
+        .config-red { background: #fee2e2; color: #991b1b; }
+        .config-rose { background: #ffe4e6; color: #9f1239; }
+        .config-dark { background: #1e293b; color: #ffffff; }
+        .dark .config-action { background: #1e293b; color: #f8fafc; }
+        .dark .config-green { background: #064e3b; color: #a7f3d0; }
+        .dark .config-green-strong { background: #059669; color: #ffffff; }
+        .dark .config-blue { background: #1e3a8a; color: #bfdbfe; }
+        .dark .config-violet { background: #4c1d95; color: #ddd6fe; }
+        .dark .config-amber { background: #78350f; color: #fde68a; }
+        .dark .config-red { background: #7f1d1d; color: #fecaca; }
+        .dark .config-rose { background: #881337; color: #fecdd3; }
+        .dark .config-dark { background: #e2e8f0; color: #0f172a; }
+
         /* Animazione toast notification */
         @keyframes slideUp {
             from { transform: translate(-50%, 100%); opacity: 0; }
@@ -181,7 +238,7 @@
                     <div>
                         <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.4</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.5</span></p>
                     </div>
                 </div>
 
@@ -2973,12 +3030,12 @@
     </script>
 
 <!-- CONFIGURAZIONE APP -->
-<div id="app-config-modal" class="no-print fixed inset-0 z-[100000] hidden bg-black/55 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) closeAppConfig()">
-    <div role="dialog" aria-modal="true" aria-labelledby="app-config-title" class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+<div id="app-config-modal" class="config-overlay no-print fixed inset-0 hidden backdrop-blur-sm" onclick="if(event.target===this) closeAppConfig()">
+    <div id="app-config-panel" role="dialog" aria-modal="true" aria-labelledby="app-config-title" class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-5 space-y-4">
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.4</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.5</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
@@ -3012,46 +3069,46 @@
         <div class="space-y-4">
             <section>
                 <h3 class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Aspetto e installazione</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button type="button" onclick="toggleTheme(); syncAppConfig()" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">◐ Cambia tema</button>
-                    <button type="button" onclick="installFromConfig()" class="px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer">📲 Installa app</button>
-                    <button type="button" onclick="location.reload()" class="px-4 py-3 rounded-xl bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200 font-semibold cursor-pointer sm:col-span-2">↻ Controlla aggiornamenti</button>
+                <div class="config-grid-2">
+                    <button type="button" onclick="toggleTheme(); syncAppConfig()" class="config-action">◐ Cambia tema</button>
+                    <button id="config-install-btn" type="button" onclick="installFromConfig()" class="config-action config-green-strong">📲 Installa app</button>
+                    <button type="button" onclick="location.reload()" class="config-action config-violet config-span-2">↻ Controlla aggiornamenti</button>
                 </div>
             </section>
 
             <section>
                 <h3 class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Salvataggio e sincronizzazione</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button id="sync-btn" type="button" onclick="syncClick()" class="px-4 py-3 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 font-semibold cursor-pointer">💾 Salva su file</button>
-                    <button type="button" onclick="closeAppConfig(); openCloudSync()" class="px-4 py-3 rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 font-semibold cursor-pointer">☁ Google Drive</button>
-                    <button type="button" onclick="exportJSON()" class="px-4 py-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold cursor-pointer">↓ Backup JSON</button>
-                    <label class="px-4 py-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold cursor-pointer text-center">↑ Importa JSON<input type="file" id="import-json" accept=".json" class="hidden" onchange="importJSON(event)"></label>
+                <div class="config-grid-2">
+                    <button id="sync-btn" type="button" onclick="syncClick()" class="config-action config-green">💾 Salva su file</button>
+                    <button type="button" onclick="closeAppConfig(); openCloudSync()" class="config-action config-blue">☁ Google Drive</button>
+                    <button type="button" onclick="exportJSON()" class="config-action config-amber">↓ Backup JSON</button>
+                    <label class="config-action config-amber cursor-pointer">↑ Importa JSON<input type="file" id="import-json" accept=".json" class="hidden" onchange="importJSON(event)"></label>
                 </div>
             </section>
 
             <section>
                 <h3 class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Esporta e stampa</h3>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <button type="button" onclick="closeAppConfig(); printList()" class="px-3 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">🖨 Stampa</button>
-                    <button type="button" onclick="exportExcel()" class="px-3 py-3 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 font-semibold cursor-pointer">Excel</button>
-                    <button type="button" onclick="exportDOCX()" class="px-3 py-3 rounded-xl bg-blue-100 dark:bg-blue-900/40 font-semibold cursor-pointer">DOCX</button>
-                    <button type="button" onclick="exportPDF()" class="px-3 py-3 rounded-xl bg-red-100 dark:bg-red-900/40 font-semibold cursor-pointer">PDF</button>
+                <div class="config-grid-4">
+                    <button type="button" onclick="closeAppConfig(); printList()" class="config-action">🖨 Stampa</button>
+                    <button type="button" onclick="exportExcel()" class="config-action config-green">Excel</button>
+                    <button type="button" onclick="exportDOCX()" class="config-action config-blue">DOCX</button>
+                    <button type="button" onclick="exportPDF()" class="config-action config-red">PDF</button>
                 </div>
             </section>
 
             <section>
                 <h3 class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Lista e storico</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button type="button" onclick="closeAppConfig(); openHistory()" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">📈 Storico acquisti</button>
-                    <button type="button" onclick="uncheckAll(); syncAppConfig()" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">Deseleziona tutti</button>
-                    <button type="button" onclick="closeAppConfig(); confirmAction('resetQty')" class="px-4 py-3 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 font-semibold cursor-pointer">Azzera quantità</button>
-                    <button type="button" onclick="closeAppConfig(); confirmAction('resetDefault')" class="px-4 py-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold cursor-pointer">Ripristina iniziale</button>
-                    <button type="button" onclick="closeAppConfig(); confirmAction('clearAll')" class="px-4 py-3 rounded-xl bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 font-semibold cursor-pointer sm:col-span-2">Svuota catalogo</button>
+                <div class="config-grid-2">
+                    <button type="button" onclick="closeAppConfig(); openHistory()" class="config-action">📈 Storico acquisti</button>
+                    <button type="button" onclick="uncheckAll(); syncAppConfig()" class="config-action">Deseleziona tutti</button>
+                    <button type="button" onclick="closeAppConfig(); confirmAction('resetQty')" class="config-action config-rose">Azzera quantità</button>
+                    <button type="button" onclick="closeAppConfig(); confirmAction('resetDefault')" class="config-action config-amber">Ripristina iniziale</button>
+                    <button type="button" onclick="closeAppConfig(); confirmAction('clearAll')" class="config-action config-dark config-span-2">Svuota catalogo</button>
                 </div>
             </section>
         </div>
 
-        <button type="button" onclick="saveAppConfig()" class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Salva configurazione</button>
+        <button type="button" onclick="saveAppConfig()" class="config-action config-green-strong w-full">Salva configurazione</button>
     </div>
 </div>
 <script>
@@ -3062,11 +3119,17 @@
         var iniziale = document.getElementById('config-start-mode');
         var persone = document.getElementById('config-persons');
         var ordine = document.getElementById('config-move-checked');
+        var installa = document.getElementById('config-install-btn');
         if (iniziale && typeof state !== 'undefined') iniziale.value = state.startMode || 'spesa';
         if (persone && typeof state !== 'undefined') persone.value = String(state.persons || 2);
         if (ordine && typeof state !== 'undefined') ordine.checked = state.moveCheckedToBottom !== false;
+        if (installa && window.LolloPWA && typeof window.LolloPWA.installata === 'function') {
+            var giaInstallata = window.LolloPWA.installata();
+            installa.textContent = giaInstallata ? '✓ App già installata' : '📲 Installa app';
+            installa.disabled = giaInstallata;
+        }
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.4';
+            el.textContent = self.VERSIONE || '6.3.5';
         });
     };
 
@@ -3075,6 +3138,8 @@
         var modal = modalConfig();
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+        document.body.classList.add('config-open');
+        document.getElementById('app-config-panel').scrollTop = 0;
         var select = document.getElementById('config-persons');
         if (select) select.focus();
     };
@@ -3084,6 +3149,7 @@
         if (!modal) return;
         modal.classList.add('hidden');
         modal.classList.remove('flex');
+        document.body.classList.remove('config-open');
     };
 
     window.saveAppConfig = function () {

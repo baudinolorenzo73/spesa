@@ -110,21 +110,27 @@
 
     var evento = richiestaInstallazione;
     richiestaInstallazione = null;
-    btnInstalla.disabled = true;
-    btnInstalla.textContent = 'Apro installazione…';
+    if (btnInstalla) {
+      btnInstalla.disabled = true;
+      btnInstalla.textContent = 'Apro installazione…';
+    }
     try {
       await evento.prompt();
       var scelta = await evento.userChoice;
       if (scelta && scelta.outcome === 'accepted') {
-        btnInstalla.remove();
+        if (btnInstalla) btnInstalla.remove();
         btnInstalla = null;
       } else {
+        if (btnInstalla) {
+          btnInstalla.disabled = false;
+          btnInstalla.textContent = '📲 Installa app';
+        }
+      }
+    } catch (e) {
+      if (btnInstalla) {
         btnInstalla.disabled = false;
         btnInstalla.textContent = '📲 Installa app';
       }
-    } catch (e) {
-      btnInstalla.disabled = false;
-      btnInstalla.textContent = '📲 Installa app';
       mostraGuidaInstallazione();
     }
   }
@@ -137,7 +143,6 @@
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     richiestaInstallazione = e;
-    pronto(mostraPulsanteInstallazione);
   });
 
   window.addEventListener('appinstalled', function () {
@@ -150,7 +155,6 @@
     document.querySelectorAll('.num-versione').forEach(function (e) {
       e.textContent = VERSIONE;
     });
-    mostraPulsanteInstallazione();
   });
 
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;

@@ -1,7 +1,7 @@
 importScripts('./versione.js');
 
-const VERSIONE_APP = self.VERSIONE || '6.3.0';
-const CACHE = `lista-spesa-${VERSIONE_APP}`;
+const VERSIONE_APP = self.VERSIONE || '6.3.1';
+const CACHE = 'lista-spesa-' + VERSIONE_APP;
 const FILE_APP = [
   './',
   './index.html',
@@ -20,13 +20,22 @@ const FILE_APP = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILE_APP)));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then(cache => cache.addAll(FILE_APP))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key.startsWith('lista-spesa-') && key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys
+        .filter(key =>
+          (key.startsWith('lista-spesa-') && key !== CACHE) ||
+          key.startsWith('pubblica-')
+        )
+        .map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -38,7 +47,7 @@ self.addEventListener('fetch', event => {
 
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-store' })
         .then(response => {
           const copy = response.clone();
           caches.open(CACHE).then(cache => cache.put('./index.html', copy));

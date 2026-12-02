@@ -181,6 +181,7 @@
                     <div>
                         <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.2</span></p>
                     </div>
                 </div>
 
@@ -199,6 +200,9 @@
                     <button onclick="toggleTheme()" id="theme-toggle" title="Cambia tema Chiaro/Scuro" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
                         <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
                         <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    </button>
+                    <button onclick="openAppConfig()" id="config-toggle" title="Configurazione" aria-label="Configurazione" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
                     </button>
                 </div>
             </div>
@@ -3020,6 +3024,104 @@
             };
         })();
     </script>
+
+<!-- CONFIGURAZIONE APP -->
+<div id="app-config-modal" class="no-print fixed inset-0 z-[100000] hidden bg-black/55 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) closeAppConfig()">
+    <div role="dialog" aria-modal="true" aria-labelledby="app-config-title" class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.2</span></p>
+            </div>
+            <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
+        </div>
+
+        <div class="grid gap-3">
+            <label class="block text-sm font-semibold">
+                Persone predefinite
+                <select id="config-persons" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                    <option value="1">1 persona</option>
+                    <option value="2">2 persone</option>
+                    <option value="3">3 persone</option>
+                    <option value="4">4 persone</option>
+                </select>
+            </label>
+
+            <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 cursor-pointer">
+                <input id="config-move-checked" type="checkbox" class="w-5 h-5 rounded text-emerald-600">
+                <span class="text-sm">Sposta gli articoli presi in fondo al reparto</span>
+            </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" onclick="toggleTheme(); syncAppConfig()" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">◐ Cambia tema</button>
+            <button type="button" onclick="installFromConfig()" class="px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer">📲 Installa app</button>
+            <button type="button" onclick="closeAppConfig(); openCloudSync()" class="px-4 py-3 rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 font-semibold cursor-pointer">☁ Google Drive</button>
+            <button type="button" onclick="exportJSON()" class="px-4 py-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold cursor-pointer">💾 Backup JSON</button>
+            <button type="button" onclick="location.reload()" class="px-4 py-3 rounded-xl bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200 font-semibold cursor-pointer sm:col-span-2">↻ Controlla aggiornamenti</button>
+        </div>
+
+        <button type="button" onclick="saveAppConfig()" class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Salva configurazione</button>
+    </div>
+</div>
+<script>
+(function () {
+    function modalConfig() { return document.getElementById('app-config-modal'); }
+
+    window.syncAppConfig = function () {
+        var persone = document.getElementById('config-persons');
+        var ordine = document.getElementById('config-move-checked');
+        if (persone && typeof state !== 'undefined') persone.value = String(state.persons || 2);
+        if (ordine && typeof state !== 'undefined') ordine.checked = state.moveCheckedToBottom !== false;
+        document.querySelectorAll('.num-versione').forEach(function (el) {
+            el.textContent = self.VERSIONE || '6.3.2';
+        });
+    };
+
+    window.openAppConfig = function () {
+        syncAppConfig();
+        var modal = modalConfig();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        var select = document.getElementById('config-persons');
+        if (select) select.focus();
+    };
+
+    window.closeAppConfig = function () {
+        var modal = modalConfig();
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    };
+
+    window.saveAppConfig = function () {
+        var persone = Math.min(4, Math.max(1, parseInt(document.getElementById('config-persons').value, 10) || 2));
+        var ordine = document.getElementById('config-move-checked').checked;
+        setPersons(persone);
+        state.moveCheckedToBottom = ordine;
+        var principale = document.getElementById('move-checked-bottom');
+        if (principale) principale.checked = ordine;
+        saveSettings();
+        renderApp();
+        closeAppConfig();
+        if (typeof showToast === 'function') showToast('Configurazione salvata');
+    };
+
+    window.installFromConfig = function () {
+        closeAppConfig();
+        if (window.LolloPWA && typeof window.LolloPWA.installa === 'function') {
+            window.LolloPWA.installa();
+        } else if (typeof showToast === 'function') {
+            showToast('Apri il menu del browser e scegli Installa app');
+        }
+    };
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeAppConfig();
+    });
+})();
+</script>
+
 <script src="cloud-ai.js"></script>
 <script src="pwa.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>

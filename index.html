@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#059669">
-<link rel="icon" type="image/png" href="icone/icona-192.png">
+<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.7">
 <link rel="apple-touch-icon" href="icone/icona-192.png">
 <script src="versione.js"></script>
 
@@ -29,6 +29,17 @@
 
         .custom-checkbox {
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #config-move-checked { display: none; }
+        #config-move-checked + .config-check-icon { background: #334155; color: transparent; }
+        #config-move-checked:checked + .config-check-icon { background: #059669; color: white; }
+        .extra-input { min-width: 0; padding: .65rem; border: 1px solid #94a3b8; border-radius: .65rem; background: white; color: #0f172a; }
+        .dark .extra-input { background: #1e293b; border-color: #475569; color: white; }
+        .extra-print { display: none; }
+        @media print {
+            #extra-section { display: block !important; margin-top: 12px; color: #0f172a !important; background: white !important; border: 1px solid #cbd5e1 !important; padding: 8px !important; }
+            #extra-section .extra-screen { display: none !important; }
+            #extra-section .extra-print { display: block !important; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 45px; }
         }
 
         /* Config: scorrimento touch e colori indipendenti dal CSS generato. */
@@ -238,7 +249,7 @@
                     <div>
                         <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.5</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.7</span></p>
                     </div>
                 </div>
 
@@ -280,6 +291,7 @@
             <button id="mode-spesa" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('spesa')">🛒 Spesa</button>
             <button id="mode-menu" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('menu')">🍽️ Menu</button>
         </div>
+        <p id="qty-hint" class="no-print text-sm text-slate-500 dark:text-slate-400 mb-3">Tocca la quantità accanto a qualsiasi prodotto per scegliere g, ml o pezzi.</p>
 
         <!-- MENU GIORNALIERO -->
         <section id="menu-view" class="hidden no-print space-y-4">
@@ -377,7 +389,33 @@
             </button>
         </div>
 
+        <section id="extra-section" class="mt-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <h2 class="font-bold">Altro / Note</h2>
+            <div class="extra-screen no-print">
+                <label for="extra-notes" class="block text-sm font-semibold mt-3">Scrivi liberamente</label>
+                <textarea id="extra-notes" rows="3" class="extra-input w-full mt-1" placeholder="Scrivi qui quello che vuoi; viene salvato automaticamente e compare in stampa."></textarea>
+            </div>
+            <div id="extra-print-notes" class="extra-print"></div>
+        </section>
+
     </main>
+
+    <div id="qty-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onclick="if(event.target===this) closeQtyModal()">
+        <form onsubmit="saveQtyModal(event)" role="dialog" aria-modal="true" aria-labelledby="qty-modal-title" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-xl">
+            <h2 id="qty-modal-title" class="text-lg font-bold">Quantità</h2>
+            <input id="qty-item-id" type="hidden">
+            <div class="flex gap-2">
+                <label class="flex-1 text-sm font-semibold">Numero
+                    <input id="qty-number" type="number" min="0" step="any" inputmode="decimal" required class="extra-input block w-full mt-1" placeholder="Es. 500">
+                </label>
+                <label class="text-sm font-semibold">Unità
+                    <select id="qty-unit" class="extra-input block mt-1" style="min-width: 7rem"><option value="pz">pezzi</option><option value="g">g</option><option value="ml">ml</option><option value="kg">kg</option><option value="l">litri</option><option value="confezioni">confezioni</option></select>
+                </label>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">0 toglie il prodotto dalla lista Spesa. Le quantità già salvate restano finché non le modifichi.</p>
+            <div class="flex justify-end gap-2"><button type="button" onclick="closeQtyModal()" class="config-action">Annulla</button><button type="submit" class="config-action config-green-strong">Salva quantità</button></div>
+        </form>
+    </div>
 
     <footer class="no-print text-center text-xs text-slate-400 dark:text-slate-500 py-6">by Lollo ®2026</footer>
 
@@ -1019,6 +1057,7 @@
         const SETTINGS_KEY = 'shopping_list_settings_v1';
         const HISTORY_KEY = 'shopping_history_v1';
         const MENU_KEY = 'shopping_daily_menu_v1';
+        const EXTRA_NOTES_KEY = 'shopping_extra_notes_v1';
         const SEED_KEY = 'shopping_list_seed_v';
         const SEED_VERSION = 3;   // v3: rilascio multipiattaforma, quantità azzerate una sola volta
 
@@ -1043,6 +1082,7 @@
          */
         window.addEventListener('DOMContentLoaded', () => {
             loadFromStorage();
+            document.getElementById('extra-notes').value = localStorage.getItem(EXTRA_NOTES_KEY) || '';
             loadHistory();
             loadMenuData();
             initSync();
@@ -1127,6 +1167,11 @@
         }
 
         function setupEventListeners() {
+            document.getElementById('extra-notes').addEventListener('input', (e) => {
+                try { localStorage.setItem(EXTRA_NOTES_KEY, e.target.value); } catch (err) { console.error(err); }
+                scheduleFileWrite();
+                markCloudDirty();
+            });
             const searchInput = document.getElementById('search-input');
             searchInput.addEventListener('input', (e) => {
                 state.search = e.target.value;
@@ -1201,6 +1246,7 @@
             lista: () => items,
             storico: () => history,
             menu: () => menuData,
+            note: () => ({ text: document.getElementById('extra-notes').value }),
             impostazioni: () => ({ seedVersion: SEED_VERSION, persons: state.persons, mode: state.mode, startMode: state.startMode, darkMode: state.darkMode, moveCheckedToBottom: state.moveCheckedToBottom })
         };
         function scheduleServerWrite() {
@@ -1225,7 +1271,11 @@
             return Array.isArray(l) && l.length > 0 && l.every(x => x && x.name && x.category);
         }
         function applyNative(render) {
-            const l = readNative('lista'), s = readNative('storico'), m = readNative('menu'), i = readNative('impostazioni');
+            const l = readNative('lista'), s = readNative('storico'), m = readNative('menu'), i = readNative('impostazioni'), n = readNative('note');
+            if (n && typeof n.text === 'string') {
+                document.getElementById('extra-notes').value = n.text;
+                try { localStorage.setItem(EXTRA_NOTES_KEY, n.text); } catch (e) {}
+            }
             if (Array.isArray(l) && l.every(x => x && x.name && x.category)) {
                 items = l;
                 try { localStorage.setItem(SEED_KEY, String(SEED_VERSION)); localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (e) {}
@@ -1298,7 +1348,7 @@
         const HAS_FS = typeof window.showSaveFilePicker === 'function';
 
         function buildBackup() {
-            return { app: 'lista-spesa', v: 2, saved: new Date().toISOString(), persons: state.persons, items, history, menu: menuData };
+            return { app: 'lista-spesa', v: 3, saved: new Date().toISOString(), persons: state.persons, items, history, menu: menuData, extraNotes: document.getElementById('extra-notes').value };
         }
         function idb(mode, fn) {
             return new Promise((res, rej) => {
@@ -2016,6 +2066,8 @@
             document.getElementById('shopping-actions').classList.toggle('hidden', menuMode);
             document.getElementById('shopping-controls').classList.toggle('hidden', menuMode);
             document.getElementById('shopping-progress').classList.toggle('hidden', menuMode);
+            document.getElementById('qty-hint').classList.toggle('hidden', menuMode);
+            document.getElementById('extra-section').classList.toggle('hidden', menuMode);
             const headerPrint = document.getElementById('header-print');
             if (headerPrint) headerPrint.classList.toggle('hidden', menuMode);
             document.getElementById('header-add-label').textContent = menuMode ? 'Pasto' : 'Aggiungi';
@@ -2046,7 +2098,42 @@
             items.forEach(item => {
                 if (item.category) uniqueCategories.add(item.category);
             });
-            return Array.from(uniqueCategories);
+            uniqueCategories.delete('Altro/Note');
+            return [...uniqueCategories, 'Altro/Note'];
+        }
+
+        function openQtyModal(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+            const parsed = parseQty(item.qty);
+            const units = document.getElementById('qty-unit');
+            const unit = parsed ? parsed.unit.trim() : 'pz';
+            if (![...units.options].some(o => o.value === unit)) {
+                const custom = document.createElement('option');
+                custom.value = unit || 'pz'; custom.textContent = unit || 'pezzi'; custom.dataset.custom = 'true'; units.appendChild(custom);
+            }
+            units.value = unit || 'pz';
+            document.getElementById('qty-number').value = parsed ? parsed.n : (isZeroQty(item.qty) ? 0 : 1);
+            document.getElementById('qty-item-id').value = id;
+            document.getElementById('qty-modal-title').textContent = 'Quantità · ' + item.name;
+            document.getElementById('qty-modal').classList.remove('hidden');
+            document.getElementById('qty-modal').classList.add('flex');
+            document.getElementById('qty-number').focus();
+        }
+        function closeQtyModal() {
+            const modal = document.getElementById('qty-modal');
+            modal.classList.add('hidden'); modal.classList.remove('flex');
+            document.querySelectorAll('#qty-unit option[data-custom]').forEach(o => o.remove());
+        }
+        function saveQtyModal(event) {
+            event.preventDefault();
+            const item = items.find(i => i.id === document.getElementById('qty-item-id').value);
+            const amount = Number(document.getElementById('qty-number').value);
+            if (!item || !Number.isFinite(amount) || amount < 0) return;
+            const unit = document.getElementById('qty-unit').value;
+            item.qty = amount === 0 ? '0' : String(amount).replace('.', ',') + ' ' + unit;
+            if (amount === 0) item.checked = false;
+            saveItems(); renderApp(); closeQtyModal();
         }
 
         function updateCategoryDropdowns() {
@@ -2283,13 +2370,13 @@
 
                         <!-- Quantità e Pulsanti Modifica/Elimina -->
                         <div class="flex items-center gap-1.5 shrink-0">
-                            ${minusBtn}<span class="item-qty-badge text-xs font-semibold px-2.5 py-1 rounded-lg ${
+                            ${minusBtn}<button type="button" onclick="openQtyModal('${item.id}')" aria-label="Modifica quantità di ${escapeHTML(item.name)}" title="Modifica quantità e unità" class="item-qty-badge action-btn no-print text-xs font-semibold px-2.5 py-1 rounded-lg ${
                                 item.checked
                                     ? 'bg-slate-100 text-slate-400 dark:bg-slate-800/60 dark:text-slate-500'
                                     : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60'
                             }">
                                 ${escapeHTML(item.qty || 'q.b.')}
-                            </span>${plusBtn}
+                            </button><span class="item-qty-badge print-only hidden text-xs font-semibold px-2.5 py-1 rounded-lg">${escapeHTML(item.qty || 'q.b.')}</span>${plusBtn}
 
                             <div class="no-print flex items-center gap-0.5 ml-1">
                                 <button type="button" onclick="openEditModal('${item.id}')" title="Modifica articolo"
@@ -2597,7 +2684,7 @@
          * Export / Import JSON
          */
         function exportJSON() {
-            const dataStr = JSON.stringify(items, null, 2);
+            const dataStr = JSON.stringify(buildBackup(), null, 2);
             const blob = new Blob([dataStr], { type: "application/json" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -2623,6 +2710,10 @@
                 checked: Boolean(item.checked)
             }));
             if (!Array.isArray(obj)) {
+                if (typeof obj.extraNotes === 'string') {
+                    document.getElementById('extra-notes').value = obj.extraNotes;
+                    try { localStorage.setItem(EXTRA_NOTES_KEY, obj.extraNotes); } catch (e) {}
+                }
                 if (Array.isArray(obj.history)) { history = obj.history.filter(e => e && e.d && e.k && e.q > 0); saveHistory(); }
                 if (obj.menu && typeof obj.menu === 'object') { menuData = normalizeMenuData(obj.menu); saveMenuData(); }
                 if (obj.persons) { state.persons = Math.min(4, Math.max(1, parseInt(obj.persons) || 2)); saveSettings(); }
@@ -2674,6 +2765,8 @@
                     ]);
                 });
             });
+
+            if (document.getElementById('extra-notes').value.trim()) rows.push(['Altro/Note', document.getElementById('extra-notes').value, '', '', '']);
 
             const wb = XLSX.utils.book_new();
             const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -2775,6 +2868,9 @@
                 </div>
                 <div style="display:flex;gap:14px;align-items:flex-start;">
                     ${sectionsHTML}
+                </div>
+                <div class="pdf-card" style="border:1px solid #cbd5e1;padding:8px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;">
+                    <strong>ALTRO / NOTE</strong><br>${escapeHTML(document.getElementById('extra-notes').value || '__________________________________________________\n__________________________________________________')}
                 </div>
             `;
 
@@ -2923,6 +3019,7 @@
                 );
             });
 
+            children.push(new Paragraph({ children: [new TextRun({ text: 'ALTRO / NOTE', bold: true, size: 22 }), new TextRun({ text: '\n' + (document.getElementById('extra-notes').value || '________________________________________\n________________________________________'), size: 20 })], spacing: { before: 240 } }));
             const doc = new Document({
                 sections: [{ children }]
             });
@@ -2948,6 +3045,7 @@
         }
 
         function preparePrint() {
+            document.getElementById('extra-print-notes').textContent = document.getElementById('extra-notes').value || '__________________________________________________\n__________________________________________________';
             const now = new Date();
             const formattedDate = now.toLocaleDateString('it-IT', {
                 weekday: 'long',
@@ -3035,7 +3133,7 @@
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.5</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.7</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
@@ -3061,8 +3159,9 @@
             </label>
 
             <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 cursor-pointer">
-                <input id="config-move-checked" type="checkbox" class="w-5 h-5 rounded text-emerald-600">
-                <span class="text-sm">Sposta gli articoli presi in fondo al reparto</span>
+                <input id="config-move-checked" type="checkbox">
+                <span class="config-check-icon" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:6px">✓</span>
+                <span class="text-sm" style="color:inherit;white-space:normal">Sposta gli articoli presi in fondo al reparto</span>
             </label>
         </div>
 
@@ -3129,7 +3228,7 @@
             installa.disabled = giaInstallata;
         }
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.5';
+            el.textContent = self.VERSIONE || '6.3.7';
         });
     };
 

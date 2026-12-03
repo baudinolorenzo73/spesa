@@ -1,0 +1,64 @@
+{
+  "version": 2,
+  "repeatWeekly": true,
+  "startDate": "2026-12-07",
+  "people": [
+    {
+      "id": "persona-1-menu-foto",
+      "name": "Persona 1",
+      "diet": "Nessuna",
+      "notes": "Menu settimanale trascritto dalla foto fornita dall'utente."
+    }
+  ],
+  "days": {
+    "2026-12-07": {
+      "meals": [
+        { "id": "lun-col", "type": "Colazione", "title": "Yogurt greco bianco, avena e banana", "people": ["persona-1-menu-foto"], "notes": "Yogurt greco bianco 170 g\nAvena 60 g\nUna banana", "ingredients": "" },
+        { "id": "lun-pra", "type": "Pranzo", "title": "Riso, pollo e zucchine", "people": ["persona-1-menu-foto"], "notes": "Riso 100 g\nPollo 120 g\nZucchine", "ingredients": "" },
+        { "id": "lun-cen", "type": "Cena", "title": "Primosale, patate e insalata", "people": ["persona-1-menu-foto"], "notes": "Primosale 150 g (sostituisce il salmone, correzione a penna)\nPatate 300 g\nInsalata", "ingredients": "" }
+      ]
+    },
+    "2026-12-08": {
+      "meals": [
+        { "id": "mar-col", "type": "Colazione", "title": "Latte, pane integrale, ricotta e marmellata", "people": ["persona-1-menu-foto"], "notes": "Latte 250 ml\nPane integrale 80 g\nRicotta 80 g\nUn velo di marmellata", "ingredients": "" },
+        { "id": "mar-pra", "type": "Pranzo", "title": "Pasta al pomodoro, lenticchie e verdure", "people": ["persona-1-menu-foto"], "notes": "Pasta al pomodoro 100 g\nLenticchie 200 g\nVerdure", "ingredients": "" },
+        { "id": "mar-cen", "type": "Cena", "title": "Tacchino, pane e spinaci", "people": ["persona-1-menu-foto"], "notes": "Tacchino 150 g\nPane 100 g\nSpinaci", "ingredients": "" }
+      ]
+    },
+    "2026-12-09": {
+      "meals": [
+        { "id": "mer-col", "type": "Colazione", "title": "Yogurt greco bianco, avena e frutto", "people": ["persona-1-menu-foto"], "notes": "Yogurt greco bianco 170 g\nAvena 60 g\nUn frutto", "ingredients": "" },
+        { "id": "mer-pra", "type": "Pranzo", "title": "Cous cous, ceci e verdure", "people": ["persona-1-menu-foto"], "notes": "Cous cous 100 g\nCeci 200 g\nVerdure", "ingredients": "" },
+        { "id": "mer-cen", "type": "Cena", "title": "Merluzzo, patate e carote", "people": ["persona-1-menu-foto"], "notes": "Merluzzo 180 g\nPatate 350 g\nCarote", "ingredients": "" }
+      ]
+    },
+    "2026-12-10": {
+      "meals": [
+        { "id": "gio-col", "type": "Colazione", "title": "Uova, pane e frutto", "people": ["persona-1-menu-foto"], "notes": "2 uova\nPane 80 g\nUn frutto", "ingredients": "" },
+        { "id": "gio-pra", "type": "Pranzo", "title": "Pasta, tonno al naturale e pomodorini", "people": ["persona-1-menu-foto"], "notes": "Pasta 100 g\nTonno al naturale 100 g\nPomodorini", "ingredients": "" },
+        { "id": "gio-cen", "type": "Cena", "title": "Ricotta, lenticchie, pane e verdure", "people": ["persona-1-menu-foto"], "notes": "Ricotta 150 g\nLenticchie 150 g\nPane 80 g\nVerdure", "ingredients": "" }
+      ]
+    },
+    "2026-12-11": {
+      "meals": [
+        { "id": "ven-col", "type": "Colazione", "title": "Yogurt greco bianco, avena e banana", "people": ["persona-1-menu-foto"], "notes": "Yogurt greco bianco 170 g\nAvena 60 g\nUna banana", "ingredients": "" },
+        { "id": "ven-pra", "type": "Pranzo", "title": "Riso, tacchino e broccoli", "people": ["persona-1-menu-foto"], "notes": "Riso 100 g\nTacchino 120 g\nBroccoli", "ingredients": "" },
+        { "id": "ven-cen", "type": "Cena", "title": "Merluzzo, pane e verdure", "people": ["persona-1-menu-foto"], "notes": "Merluzzo 180 g (sostituisce l'orata, correzione a penna)\nPane 100 g\nVerdure", "ingredients": "" }
+      ]
+    },
+    "2026-12-12": {
+      "meals": [
+        { "id": "sab-col", "type": "Colazione", "title": "Latte, pane, ricotta e marmellata", "people": ["persona-1-menu-foto"], "notes": "Latte 250 ml\nPane 80 g\nRicotta 80 g\nUn velo di marmellata", "ingredients": "" },
+        { "id": "sab-pra", "type": "Pranzo", "title": "Pasta, fagioli e verdure", "people": ["persona-1-menu-foto"], "notes": "Pasta 100 g (sostituisce il farro, correzione a penna)\nFagioli 200 g\nVerdure", "ingredients": "" },
+        { "id": "sab-cen", "type": "Cena", "title": "Manzo magro, patate e insalata", "people": ["persona-1-menu-foto"], "notes": "Manzo magro 150 g\nPatate 300 g\nInsalata", "ingredients": "" }
+      ]
+    },
+    "2026-12-13": {
+      "meals": [
+        { "id": "dom-col", "type": "Colazione", "title": "Yogurt greco bianco, avena e frutto", "people": ["persona-1-menu-foto"], "notes": "Yogurt greco bianco 170 g\nAvena 60 g\nUn frutto", "ingredients": "" },
+        { "id": "dom-pra", "type": "Pranzo", "title": "Pasta al pomodoro, pollo e verdure", "people": ["persona-1-menu-foto"], "notes": "Pasta al pomodoro 100 g\nPollo 120 g\nVerdure", "ingredients": "" },
+        { "id": "dom-cen", "type": "Cena", "title": "Frittata con ricotta, pane e verdure", "people": ["persona-1-menu-foto"], "notes": "Frittata con 2 uova e ricotta 80 g\nPane 100 g\nVerdure", "ingredients": "" }
+      ]
+    }
+  }
+}

@@ -1,6 +1,8 @@
-# Lista della Spesa v6.3.14
+# Lista della Spesa v6.3.15
 
 Applicazione locale per preparare la lista, usarla durante la spesa, registrare gli acquisti e proporre le quantità future in base allo storico.
+
+Le righe sono compatte: in Compila l'ordine è modifica, cancella, prodotto, −, quantità, +, unità, ×; in Spesa è spunta, prodotto, −, quantità, +, ×. L'unità proposta in Compila è pz. Il menu settimanale della foto è incluso come `menu-settimanale.json`: alla prima apertura lo carica solo se il menu è ancora vuoto; comincia il 7 dicembre 2026 e si ripete senza scadenza. La scelta «Menu della foto» permette di ripristinarlo esplicitamente. Gli ingredienti dei pasti restano vuoti e non aggiornano la lista della spesa. In Config trovi l'Aiuto per le funzioni principali.
 
 In **Compila** ogni prodotto ha un selettore rapido pz/g/kg/ml/l/conf accanto alla quantità. Il cambio tra g/kg e ml/l converte il valore. Il pulsante di azzeramento sulla riga è disponibile sia in Compila sia in Spesa. Il filtro **Da prendere** mostra soltanto prodotti con quantità positiva non spuntati; la barra Compila/Spesa/Menu rimane nell'intestazione fissa durante lo scorrimento.
 

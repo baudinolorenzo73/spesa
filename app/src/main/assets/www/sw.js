@@ -1,6 +1,6 @@
 importScripts('./versione.js');
 
-const VERSIONE_APP = self.VERSIONE || '6.3.14';
+const VERSIONE_APP = self.VERSIONE || '6.3.15';
 const CACHE = 'lista-spesa-' + VERSIONE_APP;
 const FILE_APP = [
   './',
@@ -9,6 +9,7 @@ const FILE_APP = [
   './pwa.js',
   './cloud-ai.js',
   './versione.js',
+  './menu-settimanale.json',
   './icone/icona-192.png',
   './icone/icona-512.png',
   './icone/icona-maskable-512.png',

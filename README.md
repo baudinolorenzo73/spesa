@@ -1,4 +1,4 @@
-# Lista della Spesa v6.3.9
+# Lista della Spesa v6.3.10
 
 Applicazione locale per preparare la lista, usarla durante la spesa, registrare gli acquisti e proporre le quantità future in base allo storico.
 

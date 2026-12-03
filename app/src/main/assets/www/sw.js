@@ -1,6 +1,6 @@
 importScripts('./versione.js');
 
-const VERSIONE_APP = self.VERSIONE || '6.3.9';
+const VERSIONE_APP = self.VERSIONE || '6.3.10';
 const CACHE = 'lista-spesa-' + VERSIONE_APP;
 const FILE_APP = [
   './',
@@ -12,6 +12,7 @@ const FILE_APP = [
   './icone/icona-192.png',
   './icone/icona-512.png',
   './icone/icona-maskable-512.png',
+  './icone/logo-lollo.png',
   './lib/tailwind.css',
   './lib/lucide.min.js',
   './lib/xlsx.full.min.js',

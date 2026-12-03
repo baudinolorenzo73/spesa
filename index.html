@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#059669">
-<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.9">
+<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.10">
 <link rel="apple-touch-icon" href="icone/icona-192.png">
 <script src="versione.js"></script>
 
@@ -25,6 +25,12 @@
         body {
             font-family: 'Inter', sans-serif;
             -webkit-tap-highlight-color: transparent;
+        }
+        @media (max-width: 430px) {
+            #header-add-label { display: none; }
+            #header-add { padding: 0.65rem; }
+            #header-subtitle { display: none; }
+            #header-brand-title { font-size: 0.95rem; }
         }
 
         .custom-checkbox {
@@ -242,26 +248,25 @@
     <header class="no-print sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
         <div class="max-w-5xl mx-auto px-4 py-3">
             <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-                        <i data-lucide="shopping-cart" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
+                <div class="flex items-center gap-2 min-w-0">
+                    <img src="icone/icona-192.png" width="40" height="40" alt="Logo Lista della Spesa" class="w-10 h-10 rounded-xl object-cover shrink-0">
+                    <div class="min-w-0">
+                        <h1 id="header-brand-title" class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.9</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.10</span></p>
                     </div>
                 </div>
 
                 <!-- Pulsanti Azione Rapida Header -->
-                <div class="flex items-center gap-1.5 sm:gap-2">
-                    <button id="header-add" onclick="headerAdd()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm px-3.5 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button id="header-add" onclick="headerAdd()" aria-label="Aggiungi" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm px-3.5 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
                         <i data-lucide="plus" class="w-4 h-4"></i>
                         <span id="header-add-label">Aggiungi</span>
                     </button>
                     <button onclick="openAppConfig()" id="config-toggle" title="Configurazione" aria-label="Configurazione" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm transition cursor-pointer">
                         <span aria-hidden="true">⚙</span><span class="hidden sm:inline">Config</span>
                     </button>
+                    <img src="icone/logo-lollo.png" width="40" height="40" alt="Logo Oltre il Sentiero con Lollo" class="w-10 h-10 rounded-full object-contain shrink-0" title="Oltre il Sentiero — con Lollo">
                 </div>
             </div>
 
@@ -3200,7 +3205,7 @@
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.9</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.10</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
@@ -3323,7 +3328,7 @@
             installa.disabled = giaInstallata;
         }
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.9';
+            el.textContent = self.VERSIONE || '6.3.10';
         });
     };
 

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#059669">
-<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.15">
+<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.16">
 <link rel="apple-touch-icon" href="icone/icona-192.png">
 <script src="versione.js"></script>
 
@@ -109,6 +109,11 @@
         .compact-name { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(10px, 2.8vw, 15px); }
         .compact-qty { flex: 0 1 63px; min-width: 37px; max-width: 63px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         .compact-unit { flex: 0 0 48px; width: 48px; height: 30px; font-size: 11px; }
+        .compact-edit { background: #facc15; color: #422006; }
+        .compact-delete, .compact-clear { background: #dc2626; color: #fff; }
+        .compact-clear:disabled { opacity: .4; cursor: default; }
+        .dark .compact-edit { background: #eab308; color: #1c1917; }
+        .dark .compact-delete, .dark .compact-clear { background: #b91c1c; color: #fff; }
         @media (max-width: 380px) { .compact-row { gap: 2px; padding: 5px 3px; } .compact-control { width: 22px; flex-basis: 22px; } .compact-unit { width: 43px; flex-basis: 43px; } }
 
         /* Animazione toast notification */
@@ -260,7 +265,7 @@
                     <div class="min-w-0">
                         <h1 id="header-brand-title" class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.15</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.16</span></p>
                     </div>
                 </div>
 
@@ -2219,6 +2224,16 @@
             return [...uniqueCategories, 'Altro/Note'];
         }
 
+        function sortCategoryAlphabetically(category) {
+            const sorted = items.filter(item => item.category === category)
+                .sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base', numeric: true }));
+            let next = 0;
+            items = items.map(item => item.category === category ? sorted[next++] : item);
+            saveItems();
+            renderList();
+            showToast(`${category}: prodotti in ordine alfabetico`);
+        }
+
         function openQtyModal(id) {
             const item = items.find(i => i.id === id);
             if (!item) return;
@@ -2450,10 +2465,14 @@
                         </span>
                         <h2 class="font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100">${escapeHTML(category)}</h2>
                     </div>
-                    <span class="no-print text-xs font-semibold px-2.5 py-0.5 rounded-full ${allDone ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">
-                        ${checkedInCat}/${totalInCat}
-                    </span>
+                    <div class="no-print flex items-center gap-1.5">
+                        <button type="button" class="category-sort text-xs font-semibold px-2 py-1 rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200" aria-label="Ordina alfabeticamente ${escapeHTML(category)}" title="Ordina i prodotti di questo reparto dalla A alla Z">A–Z</button>
+                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${allDone ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">
+                            ${checkedInCat}/${totalInCat}
+                        </span>
+                    </div>
                 `;
+                header.querySelector('.category-sort').addEventListener('click', () => sortCategoryAlphabetically(category));
                 card.appendChild(header);
 
                 // Lista Articoli del reparto
@@ -2467,13 +2486,14 @@
                     const units = ['pz', 'g', 'kg', 'ml', 'l', 'conf'];
                     const rawUnit = (parseQty(item.qty)?.unit || '').toLowerCase();
                     const currentUnit = rawUnit === 'confezioni' ? 'conf' : (units.includes(rawUnit) ? rawUnit : 'pz');
-                    const edit = compila ? `<button type="button" class="action-btn no-print compact-control text-slate-400" onclick="openEditModal('${item.id}')" aria-label="Modifica ${escapeHTML(item.name)}" title="Modifica prodotto"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>` : '';
-                    const remove = compila ? `<button type="button" class="action-btn no-print compact-control text-rose-500" onclick="confirmDeleteItem('${item.id}')" aria-label="Cancella ${escapeHTML(item.name)}" title="Cancella prodotto"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : '';
+                    const edit = compila ? `<button type="button" class="action-btn no-print compact-control compact-edit" onclick="openEditModal('${item.id}')" aria-label="Modifica ${escapeHTML(item.name)}" title="Modifica prodotto"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>` : '';
+                    const remove = compila ? `<button type="button" class="action-btn no-print compact-control compact-delete" onclick="confirmDeleteItem('${item.id}')" aria-label="Cancella ${escapeHTML(item.name)}" title="Cancella prodotto"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : '';
                     const check = !compila ? `<button type="button" class="action-btn no-print compact-control custom-checkbox border-2 ${item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-500'}" onclick="toggleItemCheck('${item.id}')" aria-label="${item.checked ? 'Togli spunta a' : 'Segna come preso'} ${escapeHTML(item.name)}" title="Preso">${item.checked ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}</button>` : '';
                     const minusBtn = `<button type="button" aria-label="Diminuisci ${escapeHTML(item.name)}" onclick="stepQty('${item.id}', -1)" class="action-btn no-print compact-control bg-slate-100 dark:bg-slate-800"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>`;
                     const plusBtn = `<button type="button" aria-label="Aumenta ${escapeHTML(item.name)}" onclick="stepQty('${item.id}', 1)" class="action-btn no-print compact-control bg-slate-100 dark:bg-slate-800"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>`;
                     const quickUnit = compila ? `<select class="action-btn no-print compact-unit bg-slate-100 dark:bg-slate-800 rounded-lg" aria-label="Unità di ${escapeHTML(item.name)}" onchange="setQuickUnit('${item.id}', this.value)">${units.map(u => `<option value="${u}" ${currentUnit === u ? 'selected' : ''}>${u}</option>`).join('')}</select>` : '';
-                    const clearQty = `<button type="button" onclick="clearItemQty('${item.id}')" aria-label="Azzera quantità di ${escapeHTML(item.name)}" title="Azzera quantità" class="action-btn no-print compact-control text-rose-500" ${zero ? 'disabled' : ''}><i data-lucide="circle-x" class="w-4 h-4"></i></button>`;
+                    const clearQty = `<button type="button" onclick="clearItemQty('${item.id}')" aria-label="Azzera quantità di ${escapeHTML(item.name)}" title="Azzera quantità" class="action-btn no-print compact-control compact-clear" ${zero ? 'disabled' : ''}><i data-lucide="x" class="w-4 h-4"></i></button>`;
+                    const qtyNumber = parseQty(item.qty)?.n;
                     row.className = `item-row compact-row group ${zero ? 'opacity-55' : ''} ${item.checked ? 'bg-slate-50/60 dark:bg-slate-900/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}`;
 
                     // Cliccando sulla riga si spunta/despunta l'articolo
@@ -2483,8 +2503,8 @@
                     };
 
                     row.innerHTML = `${edit}${remove}${check}<span class="print-checkbox hidden">${item.checked ? '✓' : ''}</span>
-                        <span class="compact-name ${item.checked ? 'item-checked-text line-through text-slate-400' : ''}" title="${escapeHTML(item.name + (item.notes ? ' — ' + item.notes : ''))}">${escapeHTML(item.name)}${item.notes ? '<small class="text-slate-500"> · ' + escapeHTML(item.notes) + '</small>' : ''}</span>
-                        ${minusBtn}<button type="button" onclick="openQtyModal('${item.id}')" class="item-qty-badge action-btn no-print compact-qty text-xs font-semibold px-1 py-1 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" aria-label="Modifica quantità di ${escapeHTML(item.name)}" title="${escapeHTML(item.qty)}">${escapeHTML(item.qty || 'q.b.')}</button>
+                        <span class="compact-name ${zero ? '' : 'font-bold'} ${item.checked ? 'item-checked-text line-through text-slate-400' : ''}" title="${escapeHTML(item.name + (item.notes ? ' — ' + item.notes : ''))}">${escapeHTML(item.name)}${item.notes ? '<small class="text-slate-500"> · ' + escapeHTML(item.notes) + '</small>' : ''}</span>
+                        ${minusBtn}<button type="button" onclick="openQtyModal('${item.id}')" class="item-qty-badge action-btn no-print compact-qty text-xs font-semibold px-1 py-1 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" aria-label="Modifica quantità di ${escapeHTML(item.name)}" title="${escapeHTML(item.qty)}">${qtyNumber == null ? '0' : String(qtyNumber).replace('.', ',')}</button>
                         <span class="item-qty-badge print-only hidden text-xs font-semibold">${escapeHTML(item.qty || 'q.b.')}</span>${plusBtn}${quickUnit}${clearQty}`;
                     listEl.appendChild(row);
                 });
@@ -3310,7 +3330,7 @@
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.15</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.16</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
@@ -3320,7 +3340,7 @@
             <div class="space-y-3 mt-3 leading-relaxed">
                 <p><strong>Compila:</strong> cerca un prodotto o sceglilo nel catalogo. I comandi sulla riga sono modifica, cancella dal catalogo, nome, −, quantità, +, unità e × per azzerare. L’unità iniziale è pz; puoi scegliere g, kg, ml, l o conf. Tocca la quantità per inserire un numero preciso. Un prodotto a 0 resta nel catalogo ma non entra nella spesa.</p>
                 <p><strong>Spesa:</strong> appaiono solo i prodotti con quantità diversa da 0. Spunta il quadratino quando li prendi; − e + cambiano la quantità e × la azzera. Premi «Concludi spesa» per registrare i prodotti presi nello storico; quelli non presi restano nella lista.</p>
-                <p><strong>Filtri:</strong> cerca per nome, note o reparto. «Da prendere» mostra solo le voci con quantità positiva non spuntate; «Presi» quelle spuntate. La barra Compila/Spesa/Menu rimane in alto mentre scorri.</p>
+                <p><strong>Filtri:</strong> cerca per nome, note o reparto. «Da prendere» mostra solo le voci con quantità positiva non spuntate; «Presi» quelle spuntate. A–Z ordina e salva i prodotti del reparto indicato; se «Sposta gli articoli presi in fondo» è attivo, i presi restano in fondo. Le quantità sulle righe mostrano solo il numero; l’unità rimane salvata. La barra Compila/Spesa/Menu rimane in alto mentre scorri.</p>
                 <p><strong>Menu:</strong> il menu della foto per una persona comincia lunedì 7 dicembre 2026 e si ripete ogni settimana. Prima di quel giorno premi «Vai al primo giorno del menu». Puoi modificare un pasto solo per una data oppure per tutte le settimane. Le note dei pasti non aggiungono alimenti alla spesa; servono ingredienti compilati e il pulsante dedicato. «Menu della foto» ripristina il modello e sostituisce il menu attuale.</p>
                 <p><strong>File:</strong> «Salva lista da comprare» conserva quantità e spunte; «Salva catalogo prodotti» conserva tutti i prodotti; «Salva storico acquisti» conserva gli acquisti. «Salva tutto» comprende anche menu, note e impostazioni. Ogni pulsante Importa corrisponde al suo tipo di file: prima di sostituire la lista scarica un backup.</p>
                 <p><strong>Drive:</strong> nella PWA in Chrome o Edge, collega il tuo account e premi «Sincronizza ora». Viene aggiornata una copia interna e una copia visibile in Il mio Drive. Su un altro dispositivo usa lo stesso account e sincronizza. Nell’APK e nell’EXE usa le esportazioni JSON per trasferire i dati.</p>
@@ -3464,7 +3484,7 @@
             installa.disabled = giaInstallata;
         }
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.15';
+            el.textContent = self.VERSIONE || '6.3.16';
         });
     };
 

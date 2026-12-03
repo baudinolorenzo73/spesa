@@ -2,8 +2,9 @@
    Nessuna credenziale è contenuta nel pacchetto. */
 (() => {
   'use strict';
-  const OAUTH_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+  const OAUTH_SCOPE = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file';
   const CLOUD_NAME = 'ListaSpesa-backup-v1.json';
+  const VISIBLE_NAME = 'ListaSpesa-copia-sicurezza.json';
   const CLIENT_KEY = 'lista_spesa_drive_client_id';
   const RECOVERY_KEY = 'lista_spesa_cloud_recovery';
   let token = '', tokenExpires = 0, tokenClient = null, cloudBusy = false;
@@ -117,6 +118,39 @@
     return await response.json();
   }
 
+  async function updateVisibleBackup(data) {
+    const params = new URLSearchParams({
+      spaces: 'drive', q: "name = '" + VISIBLE_NAME + "' and trashed = false",
+      fields: 'files(id,name),nextPageToken', pageSize: '20'
+    });
+    const listing = await (await driveFetch('https://www.googleapis.com/drive/v3/files?' + params)).json();
+    if (listing.nextPageToken || (listing.files || []).length > 1)
+      throw new Error('Più copie visibili con lo stesso nome: controlla Drive.');
+    const existing = (listing.files || [])[0];
+    const body = JSON.stringify(data);
+    if (existing) {
+      await driveFetch('https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(existing.id) + '?uploadType=media', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body
+      });
+    } else {
+      const boundary = 'lollo_' + crypto.randomUUID().replace(/-/g, '');
+      const payload = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+        JSON.stringify({ name: VISIBLE_NAME, mimeType: 'application/json' }) +
+        '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' + body +
+        '\r\n--' + boundary + '--';
+      await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+        method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body: payload
+      });
+    }
+  }
+
+  async function saveVisibleBackup(data, changedDuringSync = false) {
+    try { await updateVisibleBackup(data); status('cloud-status', changedDuringSync
+      ? 'Copia visibile salvata; ci sono nuove modifiche locali da sincronizzare.'
+      : 'Sincronizzato. Copia visibile in Il mio Drive: ' + VISIBLE_NAME); }
+    catch (e) { status('cloud-status', 'Sincronizzato, ma copia visibile non salvata: ' + e.message); }
+  }
+
   async function pull(data, fileId) {
     try { localStorage.setItem(RECOVERY_KEY, JSON.stringify(buildBackup())); }
     catch (e) { throw new Error('Spazio insufficiente per la copia di sicurezza locale. Esporta un backup prima di continuare.'); }
@@ -124,6 +158,7 @@
     setBase(fileId, snapshot());
     renderApp();
     showToast('Dati caricati da Drive');
+    await saveVisibleBackup(data);
   }
 
   async function push(file) {
@@ -133,10 +168,13 @@
         throw new Error('Il backup Drive è cambiato: premi di nuovo Sincronizza ora.');
     }
     const atStart = snapshot();
-    const uploaded = await uploadRemote(file, buildBackup());
+    const data = buildBackup();
+    const uploaded = await uploadRemote(file, data);
     setBase(uploaded.id || file?.id, atStart);
-    if (snapshot() !== atStart) status('cloud-status', 'Backup inviato; ci sono nuove modifiche locali da sincronizzare.');
+    const changedDuringSync = snapshot() !== atStart;
+    if (changedDuringSync) status('cloud-status', 'Backup inviato; ci sono nuove modifiche locali da sincronizzare.');
     else showToast('Backup salvato su Drive');
+    await saveVisibleBackup(data, changedDuringSync);
   }
 
   function conflictPrompt(file, remoteData, reason) {
@@ -182,7 +220,7 @@
         shoppingDays: remote.shoppingDays || [], extraNotes: remote.extraNotes || ''
       });
       const base = localStorage.getItem(baseKey(file.id));
-      if (localValue === remoteValue) { setBase(file.id, localValue); return; }
+      if (localValue === remoteValue) { setBase(file.id, localValue); await saveVisibleBackup(remote); return; }
       if (base === localValue || (base === null && localIsInitial())) { await pull(remote, file.id); return; }
       if (base === remoteValue) { await push(file); return; }
       conflictPrompt(file, remote, base === null ? 'Primo collegamento con dati già presenti.' : 'Entrambe le copie sono state modificate.');

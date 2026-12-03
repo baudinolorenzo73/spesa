@@ -4,6 +4,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace ListaSpesa.Windows;
@@ -12,6 +13,7 @@ internal sealed class MainForm : Form
 {
     private const string AppHost = "appassets.local";
     private readonly WebView2 webView = new() { Dock = DockStyle.Fill };
+    private string exportFolder = "ListaSpesa";
 
     public MainForm()
     {
@@ -37,6 +39,12 @@ internal sealed class MainForm : Form
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Lollo", "ListaSpesa", "WebView2");
             Directory.CreateDirectory(dataDir);
+            string folderSetting = Path.Combine(Path.GetDirectoryName(dataDir)!, "download-folder.txt");
+            if (File.Exists(folderSetting))
+            {
+                string saved = File.ReadAllText(folderSetting).Trim();
+                if (ValidExportFolder(saved)) exportFolder = saved;
+            }
 
             CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(
                 browserExecutableFolder: null,
@@ -44,6 +52,17 @@ internal sealed class MainForm : Form
             await webView.EnsureCoreWebView2Async(environment);
 
             CoreWebView2 core = webView.CoreWebView2;
+            core.WebMessageReceived += (_, e) =>
+            {
+                string message;
+                try { message = e.TryGetWebMessageAsString(); }
+                catch { return; }
+                if (!message.StartsWith("exportFolder:", StringComparison.Ordinal)) return;
+                string name = message.Substring("exportFolder:".Length);
+                if (!ValidExportFolder(name)) return;
+                exportFolder = name;
+                File.WriteAllText(folderSetting, name);
+            };
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = true;
             core.Settings.IsStatusBarEnabled = false;
@@ -73,7 +92,7 @@ internal sealed class MainForm : Form
             {
                 string downloadDir = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                    "Downloads", "ListaSpesa");
+                    "Downloads", exportFolder);
                 Directory.CreateDirectory(downloadDir);
                 string fileName = Path.GetFileName(e.ResultFilePath);
                 if (string.IsNullOrWhiteSpace(fileName)) fileName = "lista-spesa-download";
@@ -93,6 +112,9 @@ internal sealed class MainForm : Form
             Close();
         }
     }
+
+    private static bool ValidExportFolder(string name) =>
+        Regex.IsMatch(name, @"\A[\p{L}\p{N} _-]{1,48}\z");
 
     private static void OpenExternal(string uri)
     {

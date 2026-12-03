@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private static final int RC_CARTELLA = 41;
     private static final String PREFS = "listaspesa";
     private static final String K_ALBERO = "albero_uri";
+    private static final String K_EXPORT = "cartella_download";
 
     private WebView web;
     private OutputStream fileOut;   // file in corso di salvataggio (download)
@@ -114,7 +115,7 @@ public class MainActivity extends Activity {
 
     // ---------- cartella dei dati ----------
     private boolean nomeValido(String n) {
-        return "lista".equals(n) || "storico".equals(n) || "menu".equals(n) || "impostazioni".equals(n);
+        return "lista".equals(n) || "storico".equals(n) || "menu".equals(n) || "impostazioni".equals(n) || "note".equals(n);
     }
 
     private DocumentFile cartellaScelta() {
@@ -209,6 +210,11 @@ public class MainActivity extends Activity {
         return "dati nell'app";
     }
 
+    private String cartellaDownload() {
+        String nome = getSharedPreferences(PREFS, MODE_PRIVATE).getString(K_EXPORT, "ListaSpesa");
+        return nome != null && nome.matches("[\\p{L}\\p{N} _-]{1,48}") ? nome : "ListaSpesa";
+    }
+
     @Override
     protected void onActivityResult(int richiesta, int esito, Intent dati) {
         super.onActivityResult(richiesta, esito, dati);
@@ -259,6 +265,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean impostaCartellaDownload(String nome) {
+            if (nome == null || !nome.matches("[\\p{L}\\p{N} _-]{1,48}")) return false;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(K_EXPORT, nome).apply();
+            return true;
+        }
+
+        @JavascriptInterface
         public void scegliCartella() {
             runOnUiThread(() -> {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
@@ -270,7 +283,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        // Salvataggio di un file in Download/ListaSpesa, a pezzi (base64) perché la pagina li manda a blocchi
+        // Salvataggio di un file nella sottocartella scelta di Download.
         @JavascriptInterface
         public boolean fileInizia(String nome, String mime) {
             chiudiFile();
@@ -280,7 +293,7 @@ public class MainActivity extends Activity {
                     ContentValues v = new ContentValues();
                     v.put(MediaStore.Downloads.DISPLAY_NAME, pulito);
                     v.put(MediaStore.Downloads.MIME_TYPE, mime);
-                    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ListaSpesa");
+                    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + cartellaDownload());
                     Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     fileOut = (u == null) ? null : getContentResolver().openOutputStream(u);
                 } else {

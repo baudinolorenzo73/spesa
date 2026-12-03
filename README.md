@@ -1,6 +1,10 @@
-# Lista della Spesa v6.3.10
+# Lista della Spesa v6.3.13
 
 Applicazione locale per preparare la lista, usarla durante la spesa, registrare gli acquisti e proporre le quantità future in base allo storico.
+
+In **Config → Salvataggio e sincronizzazione** sono disponibili tre esportazioni JSON distinte: `lista_da_comprare_YYYY-MM-DD.json` (solo voci con quantità, spunte e note), `catalogo_prodotti_YYYY-MM-DD.json` (tutti i prodotti e le note, senza quantità) e `storico_acquisti_YYYY-MM-DD.json` (acquisti passati). La lista importata aggiorna le quantità e spunte, lasciando intatti menu e storico; il catalogo importato aggiunge o aggiorna prodotti senza cambiare la spesa in corso; lo storico importato unisce gli eventi senza duplicati. **Salva tutto (JSON)** mantiene il precedente backup completo e la sincronizzazione Drive continua a usare il backup completo.
+
+In **Config → Sottocartella in Download** puoi sostituire `ListaSpesa` con un nome a scelta (lettere, numeri, spazi, trattini e trattini bassi). Nell'APK Android 10+ e nel programma Windows i file esportati finiscono in `Download/NOME_CARTELLA`; la cartella è creata al primo salvataggio, senza spostare i file precedenti. Nell'APK la cartella scelta con «Salva su file» riguarda invece i dati interni automatici. Nella PWA Chrome/Edge la cartella di download è controllata dalle impostazioni del browser: puoi scegliere manualmente la destinazione quando salvi. Per applicare la modifica nel programma Windows o nell'APK serve ricompilare queste versioni native dai sorgenti aggiornati; pubblicare la sola PWA non aggiorna un vecchio EXE o APK installato.
 
 In **Config → Programma della spesa** puoi scegliere da una a sette spese a settimana e, se vuoi, i giorni preferiti. La scelta è indicativa: la lista e «Concludi spesa» funzionano sempre. Senza giorni scelti il programma considera intervalli uniformi per i suggerimenti dello storico; senza programmazione usa l'intervallo precedente di sette giorni. I giorni selezionati determinano il numero di spese. Le preferenze sono comprese nel backup completo, nella sincronizzazione Drive e nei dati dell'app nativa.
 
@@ -14,7 +18,7 @@ Le funzioni locali non richiedono account. Google Drive e Gemini sono opzionali 
 
 ## Sincronizzazione Google Drive
 
-La versione **Web/PWA aperta in Chrome o Edge** può sincronizzare lista, storico, menu e profili in un file JSON nella cartella dati dell'app su Google Drive. Questa cartella è nascosta nell'interfaccia normale di Drive. L'accesso usa lo scope limitato `drive.appdata`.
+La versione **Web/PWA aperta in Chrome o Edge** sincronizza lista, storico, menu e profili in un file JSON nella cartella dati dell'app su Google Drive. Questa cartella è nascosta nell'interfaccia normale di Drive. Ogni volta che premi **Sincronizza ora**, crea o aggiorna anche `ListaSpesa-copia-sicurezza.json` nella cartella principale **Il mio Drive**, visibile e privato. Per sincronizzare da un altro dispositivo, collega lo stesso account Google e lo stesso Client ID nella PWA. In alternativa puoi condividere la copia visibile con «Chiunque abbia il link», scaricarla dall'altro dispositivo e importarla manualmente come backup JSON; chi ha il link può leggere anche menu e note. L'accesso usa gli scope `drive.appdata` e `drive.file`, che limita l'accesso ai file creati dall'app.
 
 1. Crea un progetto Google Cloud personale, abilita **Google Drive API** e configura la schermata consenso OAuth.
 2. Crea un **Client ID OAuth per applicazione Web**. Aggiungi l'origine del sito pubblicato (per esempio `https://nomeutente.github.io`) alle origini JavaScript autorizzate. Per le prove in locale, aggiungi anche l'origine del server di test.

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#059669">
-<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.10">
+<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.13">
 <link rel="apple-touch-icon" href="icone/icona-192.png">
 <script src="versione.js"></script>
 
@@ -253,7 +253,7 @@
                     <div class="min-w-0">
                         <h1 id="header-brand-title" class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.10</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.13</span></p>
                     </div>
                 </div>
 
@@ -428,11 +428,11 @@
     <div id="cloud-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
         <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-xl p-5 space-y-3 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between"><h3 class="text-lg font-bold">Sincronizza Google Drive</h3><button onclick="closeCloudSync()" aria-label="Chiudi" class="p-2 cursor-pointer">✕</button></div>
-            <p class="text-sm text-slate-600 dark:text-slate-300">Disponibile nella PWA aperta in Chrome o Edge. Salva lista, storico, menu e profili nella cartella dati dell’app su Drive.</p>
+            <p class="text-sm text-slate-600 dark:text-slate-300">Disponibile nella PWA aperta in Chrome o Edge. Sincronizza nella cartella dati dell’app e salva una copia privata visibile in Il mio Drive: ListaSpesa-copia-sicurezza.json.</p>
             <label class="block text-sm">Client ID OAuth Google (tipo applicazione Web)
                 <input id="drive-client-id" autocomplete="off" placeholder="...apps.googleusercontent.com" class="block w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-800 dark:border-slate-700">
             </label>
-            <p class="text-xs text-slate-500">Abilita Drive API e configura l’origine HTTPS del sito come origine JavaScript autorizzata. Il Client ID non è una password.</p>
+            <p class="text-xs text-slate-500">Abilita Drive API e configura l’origine HTTPS del sito come origine JavaScript autorizzata. Google chiederà il permesso di gestire i file creati dall’app. Il Client ID non è una password.</p>
             <div class="flex gap-2 flex-wrap">
                 <button onclick="connectCloudDrive()" class="px-3 py-2 bg-sky-600 text-white rounded-lg cursor-pointer">Collega Drive</button>
                 <button onclick="syncCloudDrive()" class="px-3 py-2 bg-emerald-600 text-white rounded-lg cursor-pointer">Sincronizza ora</button>
@@ -1065,6 +1065,7 @@
         const HISTORY_KEY = 'shopping_history_v1';
         const MENU_KEY = 'shopping_daily_menu_v1';
         const EXTRA_NOTES_KEY = 'shopping_extra_notes_v1';
+        const EXPORT_FOLDER_KEY = 'shopping_export_folder_v1';
         const SEED_KEY = 'shopping_list_seed_v';
         const SEED_VERSION = 3;   // v3: rilascio multipiattaforma, quantità azzerate una sola volta
 
@@ -1091,6 +1092,7 @@
          */
         window.addEventListener('DOMContentLoaded', () => {
             loadFromStorage();
+            syncExportFolderNative();
             document.getElementById('extra-notes').value = localStorage.getItem(EXTRA_NOTES_KEY) || '';
             loadHistory();
             loadMenuData();
@@ -1179,6 +1181,13 @@
                 console.error("Errore salvataggio impostazioni:", e);
             }
             scheduleFileWrite();
+        }
+
+        function exportFolderName() { return localStorage.getItem(EXPORT_FOLDER_KEY) || 'ListaSpesa'; }
+        function syncExportFolderNative() {
+            const name = exportFolderName();
+            if (window.NativeStore?.impostaCartellaDownload) window.NativeStore.impostaCartellaDownload(name);
+            if (window.chrome?.webview?.postMessage) window.chrome.webview.postMessage('exportFolder:' + name);
         }
 
         function setupEventListeners() {
@@ -2048,7 +2057,7 @@
             const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `storico_spesa_${todayStr()}.json`;
+            a.download = `storico_acquisti_${todayStr()}.json`;
             document.body.appendChild(a); a.click(); document.body.removeChild(a);
             URL.revokeObjectURL(a.href);
             showToast("Storico scaricato");
@@ -2066,7 +2075,8 @@
                     data.forEach(e => {
                         if (e && e.d && e.k && e.q > 0 && !seen.has(JSON.stringify(e))) { history.push(e); seen.add(JSON.stringify(e)); add++; }
                     });
-                    saveHistory(); openHistory();
+                    saveHistory();
+                    if (!document.getElementById('history-modal').classList.contains('hidden')) openHistory();
                     showToast(`Storico importato: ${add} nuovi acquisti`);
                 } catch (e) { showToast("File storico non valido"); }
                 ev.target.value = '';
@@ -2749,6 +2759,81 @@
         /**
          * Export / Import JSON
          */
+        function downloadNamedJSON(data, filename) {
+            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function exportShoppingJSON() {
+            const selected = items.filter(item => !isZeroQty(item.qty));
+            downloadNamedJSON({ app: 'lista-spesa', type: 'shopping', version: 1,
+                items: selected.map(({ category, name, qty, checked, notes }) => ({ category, name, qty, checked, notes })) },
+                `lista_da_comprare_${todayStr()}.json`);
+            showToast(`${selected.length} prodotti della spesa salvati`);
+        }
+
+        function exportProductsJSON() {
+            downloadNamedJSON({ app: 'lista-spesa', type: 'products', version: 1,
+                items: items.map(({ category, name, notes }) => ({ category, name, notes })) },
+                `catalogo_prodotti_${todayStr()}.json`);
+            showToast(`${items.length} prodotti del catalogo salvati`);
+        }
+
+        function importPartJSON(event, type) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const data = JSON.parse(reader.result);
+                    if (data.app !== 'lista-spesa' || data.type !== type || !Array.isArray(data.items) ||
+                        data.items.length > 10000 || !data.items.every(i => i && typeof i.category === 'string' &&
+                        i.category.trim() && typeof i.name === 'string' && i.name.trim() &&
+                        (type !== 'shopping' || typeof i.qty === 'string'))) throw new Error('Formato non valido');
+                    const key = i => (i.category.trim() + '|' + i.name.trim()).toLocaleLowerCase('it');
+                    const existing = new Map(items.map(item => [key(item), item]));
+                    const imported = new Set();
+                    data.items.forEach(entry => {
+                        const k = key(entry);
+                        if (imported.has(k)) throw new Error('Prodotto duplicato: ' + entry.name);
+                        imported.add(k);
+                    });
+                    const updates = [];
+                    data.items.forEach((entry, index) => {
+                        const k = key(entry);
+                        let item = existing.get(k);
+                        if (!item) {
+                            item = { id: `imp-${Date.now()}-${index}`, category: entry.category.trim(),
+                                name: entry.name.trim(), qty: '0', notes: '', checked: false };
+                            updates.push(item); existing.set(k, item);
+                        }
+                        if (type === 'products') item.notes = String(entry.notes || '');
+                        else updates.push({ item, entry });
+                    });
+                    if (type === 'shopping') {
+                        items.forEach(item => { item.qty = '0'; item.checked = false; });
+                        updates.forEach(update => {
+                            if (!update.item) { items.push(update); return; }
+                            update.item.qty = update.entry.qty;
+                            update.item.checked = Boolean(update.entry.checked);
+                            if (update.entry.notes) update.item.notes = String(update.entry.notes);
+                        });
+                    } else items.push(...updates);
+                    saveItems(); resetFilters(); renderApp();
+                    showToast(type === 'shopping' ? `${data.items.length} voci della spesa ripristinate` :
+                        `${data.items.length} prodotti del catalogo importati`);
+                } catch (e) { showToast(e.message || 'JSON non valido'); }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function importShoppingJSON(event) { importPartJSON(event, 'shopping'); }
+        function importProductsJSON(event) { importPartJSON(event, 'products'); }
+
         function exportJSON() {
             const dataStr = JSON.stringify(buildBackup(), null, 2);
             const blob = new Blob([dataStr], { type: "application/json" });
@@ -3176,7 +3261,7 @@
                         if (!NS.fileAggiungi(b64(buf.subarray(i, i + PEZZO)))) throw new Error('Scrittura interrotta');
                     }
                     if (!NS.fileFine()) throw new Error('Chiusura del file non riuscita');
-                    showToast('Salvato in Download/ListaSpesa: ' + nome);
+                    showToast('Salvato in Download/' + exportFolderName() + ': ' + nome);
                 } catch (e) { console.error(e); showToast('Salvataggio non riuscito'); }
             }
             const clickOrig = HTMLAnchorElement.prototype.click;
@@ -3205,7 +3290,7 @@
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.10</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.13</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
@@ -3272,11 +3357,27 @@
 
             <section>
                 <h3 class="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Salvataggio e sincronizzazione</h3>
+                <label class="block text-sm font-semibold mb-3">Sottocartella in Download (APK e programma Windows)
+                    <input id="config-export-folder" type="text" maxlength="48" placeholder="ListaSpesa" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                    <span class="block text-xs font-normal text-slate-500 dark:text-slate-400 mt-1">Esempio: Download/ListaSpesa. Nella PWA scegli la destinazione nelle impostazioni del browser.</span>
+                </label>
                 <div class="config-grid-2">
                     <button id="sync-btn" type="button" onclick="syncClick()" class="config-action config-green">💾 Salva su file</button>
                     <button type="button" onclick="closeAppConfig(); openCloudSync()" class="config-action config-blue">☁ Google Drive</button>
-                    <button type="button" onclick="exportJSON()" class="config-action config-amber">↓ Backup JSON</button>
-                    <label class="config-action config-amber cursor-pointer">↑ Importa JSON<input type="file" id="import-json" accept=".json" class="hidden" onchange="importJSON(event)"></label>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-3 mb-2">Tre file separati: lista con quantità e spunte, catalogo prodotti e storico degli acquisti.</p>
+                <div class="config-grid-2">
+                    <button type="button" onclick="exportShoppingJSON()" class="config-action config-green">↓ Salva lista da comprare</button>
+                    <label class="config-action config-green cursor-pointer">↑ Importa lista da comprare<input type="file" accept=".json" class="hidden" onchange="importShoppingJSON(event)"></label>
+                    <button type="button" onclick="exportProductsJSON()" class="config-action config-blue">↓ Salva catalogo prodotti</button>
+                    <label class="config-action config-blue cursor-pointer">↑ Importa catalogo prodotti<input type="file" accept=".json" class="hidden" onchange="importProductsJSON(event)"></label>
+                    <button type="button" onclick="exportHistory()" class="config-action config-violet">↓ Salva storico acquisti</button>
+                    <label class="config-action config-violet cursor-pointer">↑ Importa storico acquisti<input type="file" accept=".json" class="hidden" onchange="importHistory(event)"></label>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-3 mb-2">Backup completo: include anche menu, storico e impostazioni.</p>
+                <div class="config-grid-2">
+                    <button type="button" onclick="exportJSON()" class="config-action config-amber">↓ Salva tutto (JSON)</button>
+                    <label class="config-action config-amber cursor-pointer">↑ Importa tutto (JSON)<input type="file" id="import-json" accept=".json" class="hidden" onchange="importJSON(event)"></label>
                 </div>
             </section>
 
@@ -3314,11 +3415,13 @@
         var persone = document.getElementById('config-persons');
         var ordine = document.getElementById('config-move-checked');
         var frequenza = document.getElementById('config-shopping-frequency');
+        var exportFolder = document.getElementById('config-export-folder');
         var installa = document.getElementById('config-install-btn');
         if (iniziale && typeof state !== 'undefined') iniziale.value = state.startMode || 'spesa';
         if (persone && typeof state !== 'undefined') persone.value = String(state.persons || 2);
         if (ordine && typeof state !== 'undefined') ordine.checked = state.moveCheckedToBottom !== false;
         if (frequenza && typeof state !== 'undefined') frequenza.value = String(state.shoppingPerWeek);
+        if (exportFolder) exportFolder.value = exportFolderName();
         document.querySelectorAll('input[name="config-shopping-day"]').forEach(function (el) {
             el.checked = state.shoppingDays.includes(Number(el.value));
         });
@@ -3328,7 +3431,7 @@
             installa.disabled = giaInstallata;
         }
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.10';
+            el.textContent = self.VERSIONE || '6.3.13';
         });
     };
 
@@ -3355,6 +3458,10 @@
         var iniziale = document.getElementById('config-start-mode').value;
         var persone = Math.min(4, Math.max(1, parseInt(document.getElementById('config-persons').value, 10) || 2));
         var ordine = document.getElementById('config-move-checked').checked;
+        var exportFolder = document.getElementById('config-export-folder').value.trim();
+        if (!/^[\p{L}\p{N} _-]{1,48}$/u.test(exportFolder)) {
+            showToast('Cartella: usa lettere, numeri, spazi, _ o -'); return;
+        }
         var frequenza = Number(document.getElementById('config-shopping-frequency').value);
         var giorni = [...document.querySelectorAll('input[name="config-shopping-day"]:checked')].map(el => Number(el.value));
         if (frequenza === 0) giorni = [];
@@ -3368,6 +3475,8 @@
         var principale = document.getElementById('move-checked-bottom');
         if (principale) principale.checked = ordine;
         saveSettings();
+        localStorage.setItem(EXPORT_FOLDER_KEY, exportFolder);
+        syncExportFolderNative();
         renderApp();
         closeAppConfig();
         if (typeof showToast === 'function') showToast('Configurazione salvata');

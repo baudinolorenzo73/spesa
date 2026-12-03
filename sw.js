@@ -1,7 +1,7 @@
 importScripts('./versione.js');
 
-const VERSIONE_APP = self.VERSIONE || '6.3.17';
-const CACHE = 'lista-spesa-' + VERSIONE_APP;
+const VERSIONE_APP = self.VERSIONE || '6.3.18';
+const CACHE = 'lista-spesa-' + VERSIONE_APP + '-menu-backup-fix1';
 const FILE_APP = [
   './',
   './index.html',

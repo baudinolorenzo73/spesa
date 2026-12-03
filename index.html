@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#059669">
-<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.17">
+<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.18">
 <link rel="apple-touch-icon" href="icone/icona-192.png">
 <script src="versione.js"></script>
 
@@ -270,7 +270,7 @@
                     <div class="min-w-0">
                         <h1 id="header-brand-title" class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.17</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.18</span></p>
                     </div>
                 </div>
 
@@ -283,7 +283,8 @@
                     <button onclick="openAppConfig()" id="config-toggle" title="Configurazione" aria-label="Configurazione" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm transition cursor-pointer">
                         <span aria-hidden="true">⚙</span><span class="hidden sm:inline">Config</span>
                     </button>
-                    <img src="icone/logo-lollo.png" width="40" height="40" alt="Logo Oltre il Sentiero con Lollo" class="w-10 h-10 rounded-full object-contain shrink-0" title="Oltre il Sentiero — con Lollo">
+                    <button type="button" onclick="openFullHelp()" aria-label="Apri aiuto" title="Aiuto: come usare l'app" class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/50 text-blue-900 dark:text-blue-100 font-bold text-xl shrink-0">?</button>
+                    <button type="button" onclick="openLogoPreview()" aria-label="Ingrandisci logo Oltre il Sentiero" title="Ingrandisci il logo" class="w-10 h-10 shrink-0 rounded-full focus:outline focus:outline-2 focus:outline-emerald-500"><img src="icone/logo-lollo.png" width="40" height="40" alt="Logo Oltre il Sentiero con Lollo" class="w-10 h-10 rounded-full object-contain"></button>
                 </div>
             </div>
 
@@ -308,6 +309,20 @@
             </nav>
         </div>
     </header>
+
+    <div id="full-help" role="dialog" aria-modal="true" aria-label="Aiuto Lista della Spesa" class="no-print fixed inset-0 hidden overflow-y-auto bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-8" style="z-index:100002">
+        <div class="max-w-3xl mx-auto">
+            <div class="sticky top-0 bg-white dark:bg-slate-950 flex items-center justify-between py-3 border-b dark:border-slate-700">
+                <h2 class="text-xl font-bold">? Aiuto · Lista della Spesa</h2>
+                <button type="button" onclick="closeFullHelp()" class="px-4 py-2 rounded-lg bg-slate-200 dark:bg-slate-700 font-semibold" aria-label="Chiudi aiuto">✕ Chiudi</button>
+            </div>
+            <div id="full-help-content" class="space-y-4 py-5 leading-relaxed"></div>
+        </div>
+    </div>
+    <div id="logo-preview" role="dialog" aria-modal="true" aria-label="Logo ingrandito" class="no-print fixed inset-0 hidden bg-black/95 flex-col items-center justify-center p-4" style="z-index:100003">
+        <button type="button" onclick="closeLogoPreview()" aria-label="Chiudi immagine" class="absolute right-4 top-4 px-4 py-2 rounded-lg bg-white text-black font-bold">✕ Chiudi</button>
+        <img src="icone/logo-lollo.png" alt="Logo Oltre il Sentiero con Lollo ingrandito" class="max-w-full max-h-[85vh] object-contain" draggable="false">
+    </div>
 
     <!-- CONTENITORE PRINCIPALE -->
     <main id="app-container" class="max-w-5xl mx-auto px-4 pt-4">
@@ -434,7 +449,7 @@
                     <input id="qty-number" type="number" min="0" step="any" inputmode="decimal" required class="extra-input block w-full mt-1" placeholder="Es. 500">
                 </label>
                 <label class="text-sm font-semibold">Unità
-                    <select id="qty-unit" class="extra-input block mt-1" style="min-width: 7rem"><option value="pz">pezzi</option><option value="g">g</option><option value="ml">ml</option><option value="kg">kg</option><option value="l">litri</option><option value="confezioni">confezioni</option></select>
+                    <select id="qty-unit" class="extra-input block mt-1" style="min-width: 7rem"><option value="pz">pz</option><option value="g">g</option><option value="ml">ml</option><option value="kg">kg</option><option value="l">l</option><option value="conf">conf</option></select>
                 </label>
             </div>
             <p class="text-xs text-slate-500 dark:text-slate-400">0 toglie il prodotto dalla lista Spesa. Le quantità già salvate restano finché non le modifichi.</p>
@@ -1370,6 +1385,8 @@
         };
         // tasto Indietro di Android: chiude le finestre aperte, altrimenti l'app esce
         window.indietroAndroid = function () {
+            if (!document.getElementById('logo-preview').classList.contains('hidden')) { closeLogoPreview(); return true; }
+            if (!document.getElementById('full-help').classList.contains('hidden')) { closeFullHelp(); return true; }
             const chiudi = {
                 'confirm-modal': () => closeConfirmModal(),
                 'meal-modal': () => closeMealModal(),
@@ -1396,7 +1413,7 @@
         const HAS_FS = typeof window.showSaveFilePicker === 'function';
 
         function buildBackup() {
-            return { app: 'lista-spesa', v: 3, saved: new Date().toISOString(), persons: state.persons, shoppingPerWeek: state.shoppingPerWeek, shoppingDays: state.shoppingDays, items, history, menu: menuData, extraNotes: document.getElementById('extra-notes').value };
+            return { app: 'lista-spesa', v: 3, saved: new Date().toISOString(), persons: state.persons, shoppingPerWeek: state.shoppingPerWeek, shoppingDays: state.shoppingDays, darkMode: state.darkMode, startMode: state.startMode, moveCheckedToBottom: state.moveCheckedToBottom, items, history, menu: menuData, extraNotes: document.getElementById('extra-notes').value };
         }
         function idb(mode, fn) {
             return new Promise((res, rej) => {
@@ -2149,6 +2166,13 @@
             const m = String(q == null ? '' : q).trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
             return m ? { n: parseFloat(m[1].replace(',', '.')), unit: m[2] } : null;
         }
+        function shortQty(q) {
+            const parsed = parseQty(q);
+            if (!parsed) return q || 'q.b.';
+            const unit = parsed.unit.trim().toLowerCase();
+            const shortUnit = ({ confezione: 'conf', confezioni: 'conf', pezzo: 'pz', pezzi: 'pz', litro: 'l', litri: 'l' })[unit] || parsed.unit.trim();
+            return String(parsed.n).replace('.', ',') + (shortUnit ? ' ' + shortUnit : '');
+        }
         function isZeroQty(q) {
             const s = String(q == null ? '' : q).trim();
             if (s === '') return true;
@@ -2168,7 +2192,7 @@
                 const u = p.unit.toLowerCase();
                 const step = (u === 'g' || u === 'ml') ? 100 : 1;
                 const n = Math.max(0, Math.round((p.n + dir * step) * 100) / 100);
-                it.qty = n === 0 ? '0' : String(n).replace('.', ',') + (p.unit ? ' ' + p.unit : '');
+                it.qty = n === 0 ? '0' : String(n).replace('.', ',') + (p.unit ? ' ' + (p.unit.toLowerCase() === 'confezioni' ? 'conf' : p.unit) : '');
             }
             if (isZeroQty(it.qty)) it.checked = false;
             saveItems();
@@ -2244,7 +2268,8 @@
             if (!item) return;
             const parsed = parseQty(item.qty);
             const units = document.getElementById('qty-unit');
-            const unit = parsed ? parsed.unit.trim() : 'pz';
+            const originalUnit = parsed ? parsed.unit.trim() : 'pz';
+            const unit = ({ confezioni: 'conf', confezione: 'conf', pezzi: 'pz', pezzo: 'pz', litri: 'l', litro: 'l' })[originalUnit.toLowerCase()] || originalUnit || 'pz';
             if (![...units.options].some(o => o.value === unit)) {
                 const custom = document.createElement('option');
                 custom.value = unit || 'pz'; custom.textContent = unit || 'pezzi'; custom.dataset.custom = 'true'; units.appendChild(custom);
@@ -2284,14 +2309,14 @@
             const item = items.find(i => i.id === id);
             if (!item || !['pz', 'g', 'kg', 'ml', 'l', 'conf'].includes(unit)) return;
             const parsed = parseQty(item.qty);
-            let amount = parsed && parsed.n > 0 ? parsed.n : (unit === 'g' || unit === 'ml' ? 100 : 1);
+            let amount = parsed ? parsed.n : 0;
             if (parsed && parsed.unit) {
                 const old = parsed.unit.toLowerCase();
                 if (old === 'g' && unit === 'kg' || old === 'ml' && unit === 'l') amount /= 1000;
                 if (old === 'kg' && unit === 'g' || old === 'l' && unit === 'ml') amount *= 1000;
             }
             item.qty = String(Math.round(amount * 1000) / 1000).replace('.', ',') + ' ' + unit;
-            item.checked = false;
+            if (amount === 0) item.checked = false;
             saveItems(); renderApp();
         }
 
@@ -2490,7 +2515,7 @@
                     const compila = state.mode === 'compila';
                     const units = ['pz', 'g', 'kg', 'ml', 'l', 'conf'];
                     const rawUnit = (parseQty(item.qty)?.unit || '').toLowerCase();
-                    const currentUnit = rawUnit === 'confezioni' ? 'conf' : (units.includes(rawUnit) ? rawUnit : 'pz');
+                    const currentUnit = rawUnit === 'confezioni' || rawUnit === 'confezione' ? 'conf' : (units.includes(rawUnit) ? rawUnit : 'pz');
                     const edit = compila ? `<button type="button" class="action-btn no-print compact-control compact-edit" onclick="openEditModal('${item.id}')" aria-label="Modifica ${escapeHTML(item.name)}" title="Modifica prodotto"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>` : '';
                     const remove = compila ? `<button type="button" class="action-btn no-print compact-control compact-delete" onclick="confirmDeleteItem('${item.id}')" aria-label="Cancella ${escapeHTML(item.name)}" title="Cancella prodotto"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : '';
                     const check = !compila ? `<button type="button" class="action-btn no-print compact-control custom-checkbox border-2 ${item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-500'}" onclick="toggleItemCheck('${item.id}')" aria-label="${item.checked ? 'Togli spunta a' : 'Segna come preso'} ${escapeHTML(item.name)}" title="Preso">${item.checked ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}</button>` : '';
@@ -2510,7 +2535,7 @@
                     row.innerHTML = `${edit}${remove}${check}<span class="print-checkbox hidden">${item.checked ? '✓' : ''}</span>
                         <span class="compact-name ${zero ? '' : 'active-item-name'} ${item.checked ? 'item-checked-text line-through text-slate-400' : ''}" title="${escapeHTML(item.name + (item.notes ? ' — ' + item.notes : ''))}">${escapeHTML(item.name)}${item.notes ? '<small class="text-slate-500"> · ' + escapeHTML(item.notes) + '</small>' : ''}</span>
                         ${minusBtn}<button type="button" onclick="openQtyModal('${item.id}')" class="item-qty-badge action-btn no-print compact-qty text-xs font-semibold px-1 py-1 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" aria-label="Modifica quantità di ${escapeHTML(item.name)}" title="${escapeHTML(item.qty)}">${qtyNumber == null ? '0' : String(qtyNumber).replace('.', ',')}</button>
-                        <span class="item-qty-badge print-only hidden text-xs font-semibold">${escapeHTML(item.qty || 'q.b.')}</span>${plusBtn}${quickUnit}${clearQty}`;
+                        <span class="item-qty-badge print-only hidden text-xs font-semibold">${escapeHTML(shortQty(item.qty))}</span>${plusBtn}${quickUnit}${clearQty}`;
                     listEl.appendChild(row);
                 });
 
@@ -2913,6 +2938,10 @@
                 if (Array.isArray(obj.history)) { history = obj.history.filter(e => e && e.d && e.k && e.q > 0); saveHistory(); }
                 if (obj.menu && typeof obj.menu === 'object') { menuData = normalizeMenuData(obj.menu); saveMenuData(); }
                 if (obj.persons) { state.persons = Math.min(4, Math.max(1, parseInt(obj.persons) || 2)); saveSettings(); }
+                if (typeof obj.darkMode === 'boolean') state.darkMode = obj.darkMode;
+                if (['compila', 'spesa', 'menu'].includes(obj.startMode)) state.startMode = obj.startMode;
+                if (typeof obj.moveCheckedToBottom === 'boolean') state.moveCheckedToBottom = obj.moveCheckedToBottom;
+                document.getElementById('move-checked-bottom').checked = state.moveCheckedToBottom;
                 if (obj.shoppingPerWeek != null || Array.isArray(obj.shoppingDays)) {
                     state.shoppingPerWeek = obj.shoppingPerWeek == null ? 1 : Math.min(7, Math.max(0, Number.parseInt(obj.shoppingPerWeek, 10) || 0));
                     state.shoppingDays = normalizeShoppingDays(obj.shoppingDays);
@@ -2920,6 +2949,7 @@
                     saveSettings();
                 }
             }
+            saveSettings(); applyTheme();
             saveItems();
             renderApp();
             return items.length;
@@ -2961,7 +2991,7 @@
                     rows.push([
                         item.category,
                         item.name,
-                        item.qty || "q.b.",
+                        shortQty(item.qty),
                         item.notes || "",
                         item.checked ? "Preso" : "Da comprare"
                     ]);
@@ -3035,7 +3065,7 @@
                             <span style="${item.checked ? 'text-decoration:line-through;color:#64748b;' : 'font-weight:500;'}">${escapeHTML(item.name)}</span>
                             ${item.notes ? `<span style="color:#64748b;font-size:9px;">(${escapeHTML(item.notes)})</span>` : ''}
                         </div>
-                        <span style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;padding:1px 6px;font-size:9px;font-weight:600;">${escapeHTML(item.qty || 'q.b.')}</span>
+                        <span style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;padding:1px 6px;font-size:9px;font-weight:600;">${escapeHTML(shortQty(item.qty))}</span>
                     </div>
                 `).join('');
 
@@ -3191,7 +3221,7 @@
                                 new TableCell({
                                     width: { size: 18, type: WidthType.PERCENTAGE },
                                     children: [new Paragraph({
-                                        children: [new TextRun({ text: item.qty || "q.b.", bold: true, size: 20 })]
+                                        children: [new TextRun({ text: shortQty(item.qty), bold: true, size: 20 })]
                                     })]
                                 }),
                                 new TableCell({
@@ -3335,7 +3365,7 @@
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.17</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.18</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
@@ -3343,13 +3373,14 @@
         <details class="rounded-xl bg-blue-50 dark:bg-blue-950/30 p-3 text-sm">
             <summary class="font-bold cursor-pointer">? Aiuto · come usare l’app</summary>
             <div class="space-y-3 mt-3 leading-relaxed">
-                <p><strong>Compila:</strong> cerca un prodotto o sceglilo nel catalogo. I comandi sulla riga sono modifica, cancella dal catalogo, nome, −, quantità, +, unità e × per azzerare. L’unità iniziale è pz; puoi scegliere g, kg, ml, l o conf. Tocca la quantità per inserire un numero preciso. Un prodotto a 0 resta nel catalogo ma non entra nella spesa.</p>
+                <p><strong>Compila:</strong> cerca un prodotto o sceglilo nel catalogo. I comandi sulla riga sono modifica, cancella dal catalogo, nome, −, quantità, +, unità e × per azzerare. L’unità iniziale è pz; puoi scegliere g, kg, ml, l o conf. Cambiare unità su un prodotto a 0 conserva la quantità 0. Tocca la quantità per inserire un numero preciso. Un prodotto a 0 resta nel catalogo ma non entra nella spesa.</p>
                 <p><strong>Spesa:</strong> appaiono solo i prodotti con quantità diversa da 0. Spunta il quadratino quando li prendi; − e + cambiano la quantità e × la azzera. Premi «Concludi spesa» per registrare i prodotti presi nello storico; quelli non presi restano nella lista.</p>
                 <p><strong>Filtri:</strong> cerca per nome, note o reparto. «Da prendere» mostra solo le voci con quantità positiva non spuntate; «Presi» quelle spuntate. Il pulsante «Ordina prodotti A–Z» sotto il nome di ogni reparto ordina e salva i suoi prodotti; se «Sposta gli articoli presi in fondo» è attivo, i presi restano in fondo. I prodotti con quantità positiva sono verdi e in corsivo. Le quantità sulle righe mostrano solo il numero; l’unità rimane salvata. La barra Compila/Spesa/Menu rimane in alto mentre scorri.</p>
                 <p><strong>Menu:</strong> il menu della foto per una persona comincia lunedì 7 dicembre 2026 e si ripete ogni settimana. Prima di quel giorno premi «Vai al primo giorno del menu». Puoi modificare un pasto solo per una data oppure per tutte le settimane. Le note dei pasti non aggiungono alimenti alla spesa; servono ingredienti compilati e il pulsante dedicato. «Menu della foto» ripristina il modello e sostituisce il menu attuale.</p>
                 <p><strong>File:</strong> «Salva lista da comprare» conserva quantità e spunte; «Salva catalogo prodotti» conserva tutti i prodotti; «Salva storico acquisti» conserva gli acquisti. «Salva tutto» comprende anche menu, note e impostazioni. Ogni pulsante Importa corrisponde al suo tipo di file: prima di sostituire la lista scarica un backup.</p>
                 <p><strong>Drive:</strong> nella PWA in Chrome o Edge, collega il tuo account e premi «Sincronizza ora». Viene aggiornata una copia interna e una copia visibile in Il mio Drive. Su un altro dispositivo usa lo stesso account e sincronizza. Nell’APK e nell’EXE usa le esportazioni JSON per trasferire i dati.</p>
                 <p><strong>Installazione e download:</strong> «Installa app» chiede al browser di aggiungere l’icona quando disponibile. Nell’APK e nell’EXE puoi impostare qui il nome della sottocartella di Download; nella PWA la destinazione dipende dal browser. Stampa, PDF, Excel e DOCX esportano le voci con quantità positiva.</p>
+                <p><strong>Intestazione:</strong> il pulsante ? apre questa guida a tutta pagina; tocca il logo in alto a destra per ingrandirlo.</p>
             </div>
         </details>
 
@@ -3466,6 +3497,18 @@
 </div>
 <script>
 (function () {
+    window.openFullHelp = function () {
+        document.getElementById('full-help-content').innerHTML = document.querySelector('#app-config-modal details .space-y-3').innerHTML;
+        document.getElementById('full-help').classList.remove('hidden');
+        document.getElementById('full-help').scrollTop = 0;
+        document.querySelector('#full-help button').focus();
+    };
+    window.closeFullHelp = function () { document.getElementById('full-help').classList.add('hidden'); };
+    window.openLogoPreview = function () { document.getElementById('logo-preview').classList.remove('hidden'); document.getElementById('logo-preview').classList.add('flex'); document.querySelector('#logo-preview button').focus(); };
+    window.closeLogoPreview = function () { document.getElementById('logo-preview').classList.add('hidden'); document.getElementById('logo-preview').classList.remove('flex'); };
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { closeLogoPreview(); closeFullHelp(); }
+    });
     function modalConfig() { return document.getElementById('app-config-modal'); }
 
     window.syncAppConfig = function () {
@@ -3489,7 +3532,7 @@
             installa.disabled = giaInstallata;
         }
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.17';
+            el.textContent = self.VERSIONE || '6.3.18';
         });
     };
 

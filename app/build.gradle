@@ -1,8 +1,8 @@
 plugins { id 'com.android.application' }
 
 // Versione: passata dai workflow (-PvNome / -PvCodice) leggendo versione.json.
-def vNome = project.findProperty('vNome') ?: '6.3.0'
-def vCodice = (project.findProperty('vCodice') ?: '60300') as int
+def vNome = project.findProperty('vNome') ?: '6.3.18'
+def vCodice = (project.findProperty('vCodice') ?: '60319') as int
 
 // Firma di rilascio: letta dalle variabili d'ambiente (segreti di GitHub). Senza, si compila solo l'APK di prova.
 def ksPath = System.getenv('KEYSTORE_PATH')
@@ -47,7 +47,7 @@ dependencies {
 // La PWA alla radice è la sorgente unica. Prima della build viene copiata negli asset Android.
 tasks.register('syncWebAssets', Sync) {
     from(rootProject.projectDir) {
-        include 'index.html', 'manifest.webmanifest', 'pwa.js', 'cloud-ai.js', 'sw.js', 'versione.js'
+        include 'index.html', 'manifest.webmanifest', 'pwa.js', 'cloud-ai.js', 'sw.js', 'versione.js', 'versione.json', 'menu-settimanale.json'
         include 'icone/**', 'lib/**'
     }
     into(layout.projectDirectory.dir('src/main/assets/www'))

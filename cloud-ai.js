@@ -21,7 +21,7 @@
   }
   function currentClientId() { return document.getElementById('drive-client-id').value.trim(); }
   function snapshot() {
-    return JSON.stringify({ items: items.map(({ category, name, qty, notes, checked }) => ({ category, name, qty, notes, checked })), history, menu: menuData, persons: state.persons, shoppingPerWeek: state.shoppingPerWeek, shoppingDays: state.shoppingDays, extraNotes: document.getElementById('extra-notes').value });
+    return JSON.stringify({ items: items.map(({ category, name, qty, notes, checked }) => ({ category, name, qty, notes, checked })), history, menu: menuData, persons: state.persons, shoppingPerWeek: state.shoppingPerWeek, shoppingDays: state.shoppingDays, darkMode: state.darkMode, startMode: state.startMode, moveCheckedToBottom: state.moveCheckedToBottom, extraNotes: document.getElementById('extra-notes').value });
   }
   function baseKey(id) { return 'lista_spesa_drive_base_' + id; }
   function localIsInitial() {
@@ -217,7 +217,10 @@
         items: remote.items.map(({ category, name, qty, notes, checked }) => ({ category, name, qty, notes, checked })),
         history: remote.history, menu: remote.menu, persons: remote.persons,
         shoppingPerWeek: remote.shoppingPerWeek == null ? 1 : remote.shoppingPerWeek,
-        shoppingDays: remote.shoppingDays || [], extraNotes: remote.extraNotes || ''
+        shoppingDays: remote.shoppingDays || [], darkMode: remote.darkMode ?? state.darkMode,
+        startMode: remote.startMode ?? state.startMode,
+        moveCheckedToBottom: remote.moveCheckedToBottom ?? state.moveCheckedToBottom,
+        extraNotes: remote.extraNotes || ''
       });
       const base = localStorage.getItem(baseKey(file.id));
       if (localValue === remoteValue) { setBase(file.id, localValue); await saveVisibleBackup(remote); return; }

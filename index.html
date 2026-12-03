@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#059669">
-<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.13">
+<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.14">
 <link rel="apple-touch-icon" href="icone/icona-192.png">
 <script src="versione.js"></script>
 
@@ -253,7 +253,7 @@
                     <div class="min-w-0">
                         <h1 id="header-brand-title" class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.13</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.14</span></p>
                     </div>
                 </div>
 
@@ -284,19 +284,18 @@
                     <div id="progress-bar" class="h-full bg-emerald-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
                 </div>
             </div>
+            <nav id="mode-tabs" aria-label="Modalità" class="no-print flex bg-slate-200 dark:bg-slate-800 p-1 rounded-xl mt-3">
+                <button id="mode-compila" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('compila')">✏️ Compila</button>
+                <button id="mode-spesa" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('spesa')">🛒 Spesa</button>
+                <button id="mode-menu" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('menu')">🍽️ Menu</button>
+            </nav>
         </div>
     </header>
 
     <!-- CONTENITORE PRINCIPALE -->
     <main id="app-container" class="max-w-5xl mx-auto px-4 pt-4">
 
-        <!-- MODALITÀ: COMPILA / SPESA / MENU GIORNALIERO -->
-        <div class="no-print flex bg-slate-200 dark:bg-slate-800 p-1 rounded-2xl mb-4">
-            <button id="mode-compila" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('compila')">✏️ Compila</button>
-            <button id="mode-spesa" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('spesa')">🛒 Spesa</button>
-            <button id="mode-menu" class="mode-btn flex-1 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer" onclick="setMode('menu')">🍽️ Menu</button>
-        </div>
-        <p id="qty-hint" class="no-print text-sm text-slate-500 dark:text-slate-400 mb-3">Tocca la quantità accanto a qualsiasi prodotto per scegliere g, ml o pezzi.</p>
+        <p id="qty-hint" class="no-print text-sm text-slate-500 dark:text-slate-400 mb-3">In Compila scegli l’unità accanto alla quantità. Tocca la quantità per inserire un valore preciso.</p>
 
         <!-- MENU GIORNALIERO -->
         <section id="menu-view" class="hidden no-print space-y-4">
@@ -2212,6 +2211,28 @@
             saveItems(); renderApp(); closeQtyModal();
         }
 
+        function clearItemQty(id) {
+            const item = items.find(i => i.id === id);
+            if (!item || isZeroQty(item.qty)) return;
+            item.qty = '0'; item.checked = false;
+            saveItems(); renderApp();
+        }
+
+        function setQuickUnit(id, unit) {
+            const item = items.find(i => i.id === id);
+            if (!item || !['pz', 'g', 'kg', 'ml', 'l', 'conf'].includes(unit)) return;
+            const parsed = parseQty(item.qty);
+            let amount = parsed && parsed.n > 0 ? parsed.n : (unit === 'g' || unit === 'ml' ? 100 : 1);
+            if (parsed && parsed.unit) {
+                const old = parsed.unit.toLowerCase();
+                if (old === 'g' && unit === 'kg' || old === 'ml' && unit === 'l') amount /= 1000;
+                if (old === 'kg' && unit === 'g' || old === 'l' && unit === 'ml') amount *= 1000;
+            }
+            item.qty = String(Math.round(amount * 1000) / 1000).replace('.', ',') + ' ' + unit;
+            item.checked = false;
+            saveItems(); renderApp();
+        }
+
         function updateCategoryDropdowns() {
             const categories = getOrderedCategories();
             const filterSelect = document.getElementById('category-filter');
@@ -2315,7 +2336,7 @@
             // Filtra articoli
             const filteredItems = items.filter(item => {
                 if (state.printing) return !isZeroQty(item.qty);          // stampa: tutte e sole le voci con quantità > 0
-                if (state.mode === 'spesa' && isZeroQty(item.qty)) return false;
+                if ((state.mode === 'spesa' || state.status !== 'all') && isZeroQty(item.qty)) return false;
                 if (state.category !== 'ALL' && item.category !== state.category) return false;
                 if (state.status === 'todo' && item.checked) return false;
                 if (state.status === 'done' && !item.checked) return false;
@@ -2403,7 +2424,14 @@
                     const stepCls = "action-btn no-print w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer";
                     const minusBtn = state.mode === 'compila' ? `<button type="button" aria-label="Diminuisci" onclick="stepQty('${item.id}', -1)" class="${stepCls}"><i data-lucide="minus" class="w-4 h-4"></i></button>` : '';
                     const plusBtn = state.mode === 'compila' ? `<button type="button" aria-label="Aumenta" onclick="stepQty('${item.id}', 1)" class="${stepCls}"><i data-lucide="plus" class="w-4 h-4"></i></button>` : '';
-                    row.className = `item-row group flex items-center justify-between gap-2 px-3.5 py-2.5 transition cursor-pointer select-none ${zero ? 'opacity-50' : ''} ${
+                    const units = ['pz', 'g', 'kg', 'ml', 'l', 'conf'];
+                    const currentUnit = (parseQty(item.qty)?.unit || '').toLowerCase();
+                    const quickUnit = state.mode === 'compila' ? `<select class="action-btn no-print text-xs rounded-lg bg-slate-100 dark:bg-slate-800 px-1 py-1" style="width:4.5rem" aria-label="Unità di ${escapeHTML(item.name)}" title="Scegli unità" onchange="setQuickUnit('${item.id}', this.value)">
+                        <option value="" ${units.includes(currentUnit) ? '' : 'selected'}>unità</option>
+                        ${units.map(u => `<option value="${u}" ${currentUnit === u ? 'selected' : ''}>${u}</option>`).join('')}
+                    </select>` : '';
+                    const clearQty = !zero ? `<button type="button" onclick="clearItemQty('${item.id}')" aria-label="Azzera quantità di ${escapeHTML(item.name)}" title="Azzera quantità" class="action-btn no-print p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"><i data-lucide="circle-x" class="w-4 h-4"></i></button>` : '';
+                    row.className = `item-row group flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3.5 py-2.5 transition cursor-pointer select-none ${zero ? 'opacity-50' : ''} ${
                         item.checked 
                             ? 'bg-slate-50/60 dark:bg-slate-900/40' 
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
@@ -2416,7 +2444,7 @@
                     };
 
                     row.innerHTML = `
-                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="flex items-center gap-3 min-w-0 flex-1 basis-full sm:basis-auto">
                             <!-- Checkbox Schermo -->
                             ${state.mode === 'spesa' ? `<button type="button" aria-label="Segna come preso"
                                 class="no-print custom-checkbox w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 cursor-pointer ${
@@ -2445,14 +2473,14 @@
                         </div>
 
                         <!-- Quantità e Pulsanti Modifica/Elimina -->
-                        <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="flex flex-wrap items-center justify-end gap-1.5 w-full sm:w-auto sm:shrink-0">
                             ${minusBtn}<button type="button" onclick="openQtyModal('${item.id}')" aria-label="Modifica quantità di ${escapeHTML(item.name)}" title="Modifica quantità e unità" class="item-qty-badge action-btn no-print text-xs font-semibold px-2.5 py-1 rounded-lg ${
                                 item.checked
                                     ? 'bg-slate-100 text-slate-400 dark:bg-slate-800/60 dark:text-slate-500'
                                     : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60'
                             }">
                                 ${escapeHTML(item.qty || 'q.b.')}
-                            </button><span class="item-qty-badge print-only hidden text-xs font-semibold px-2.5 py-1 rounded-lg">${escapeHTML(item.qty || 'q.b.')}</span>${plusBtn}
+                            </button><span class="item-qty-badge print-only hidden text-xs font-semibold px-2.5 py-1 rounded-lg">${escapeHTML(item.qty || 'q.b.')}</span>${quickUnit}${plusBtn}${clearQty}
 
                             <div class="no-print flex items-center gap-0.5 ml-1">
                                 <button type="button" onclick="openEditModal('${item.id}')" title="Modifica articolo"
@@ -3290,7 +3318,7 @@
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.13</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.14</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
@@ -3431,7 +3459,7 @@
             installa.disabled = giaInstallata;
         }
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.13';
+            el.textContent = self.VERSIONE || '6.3.14';
         });
     };
 

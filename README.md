@@ -1,6 +1,8 @@
-# Lista della Spesa v6.3.13
+# Lista della Spesa v6.3.14
 
 Applicazione locale per preparare la lista, usarla durante la spesa, registrare gli acquisti e proporre le quantità future in base allo storico.
+
+In **Compila** ogni prodotto ha un selettore rapido pz/g/kg/ml/l/conf accanto alla quantità. Il cambio tra g/kg e ml/l converte il valore. Il pulsante di azzeramento sulla riga è disponibile sia in Compila sia in Spesa. Il filtro **Da prendere** mostra soltanto prodotti con quantità positiva non spuntati; la barra Compila/Spesa/Menu rimane nell'intestazione fissa durante lo scorrimento.
 
 In **Config → Salvataggio e sincronizzazione** sono disponibili tre esportazioni JSON distinte: `lista_da_comprare_YYYY-MM-DD.json` (solo voci con quantità, spunte e note), `catalogo_prodotti_YYYY-MM-DD.json` (tutti i prodotti e le note, senza quantità) e `storico_acquisti_YYYY-MM-DD.json` (acquisti passati). La lista importata aggiorna le quantità e spunte, lasciando intatti menu e storico; il catalogo importato aggiunge o aggiorna prodotti senza cambiare la spesa in corso; lo storico importato unisce gli eventi senza duplicati. **Salva tutto (JSON)** mantiene il precedente backup completo e la sincronizzazione Drive continua a usare il backup completo.
 

@@ -20,11 +20,11 @@
   }
   function currentClientId() { return document.getElementById('drive-client-id').value.trim(); }
   function snapshot() {
-    return JSON.stringify({ items: items.map(({ category, name, qty, notes, checked }) => ({ category, name, qty, notes, checked })), history, menu: menuData, persons: state.persons, extraNotes: document.getElementById('extra-notes').value });
+    return JSON.stringify({ items: items.map(({ category, name, qty, notes, checked }) => ({ category, name, qty, notes, checked })), history, menu: menuData, persons: state.persons, shoppingPerWeek: state.shoppingPerWeek, shoppingDays: state.shoppingDays, extraNotes: document.getElementById('extra-notes').value });
   }
   function baseKey(id) { return 'lista_spesa_drive_base_' + id; }
   function localIsInitial() {
-    return history.length === 0 && !Object.keys(menuData.days).length &&
+    return history.length === 0 && state.shoppingPerWeek === 1 && state.shoppingDays.length === 0 && !Object.keys(menuData.days).length && !Object.keys(menuData.weeklyTemplate || {}).length &&
       menuData.people.length === 1 && menuData.people[0].name === 'Persona 1' &&
       items.length === INITIAL_ITEMS.length &&
       !document.getElementById('extra-notes').value && items.every((item, index) => item.name === INITIAL_ITEMS[index].name && isZeroQty(item.qty));
@@ -177,7 +177,9 @@
       const localValue = snapshot();
       const remoteValue = JSON.stringify({
         items: remote.items.map(({ category, name, qty, notes, checked }) => ({ category, name, qty, notes, checked })),
-        history: remote.history, menu: remote.menu, persons: remote.persons, extraNotes: remote.extraNotes || ''
+        history: remote.history, menu: remote.menu, persons: remote.persons,
+        shoppingPerWeek: remote.shoppingPerWeek == null ? 1 : remote.shoppingPerWeek,
+        shoppingDays: remote.shoppingDays || [], extraNotes: remote.extraNotes || ''
       });
       const base = localStorage.getItem(baseKey(file.id));
       if (localValue === remoteValue) { setBase(file.id, localValue); return; }

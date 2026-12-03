@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#059669">
-<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.7">
+<link rel="icon" type="image/png" href="icone/icona-192.png?v=6.3.9">
 <link rel="apple-touch-icon" href="icone/icona-192.png">
 <script src="versione.js"></script>
 
@@ -249,7 +249,7 @@
                     <div>
                         <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Lista della Spesa</h1>
                         <p class="text-xs text-slate-500 dark:text-slate-400" id="header-subtitle">Pronta per il supermercato</p>
-                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.7</span></p>
+                        <p class="text-[10px] text-slate-400 dark:text-slate-500">Versione <span class="num-versione">6.3.9</span></p>
                     </div>
                 </div>
 
@@ -344,6 +344,7 @@
 
         <!-- BARRA RICERCA, FILTRI E OPZIONI -->
         <section id="shopping-controls" class="no-print bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/80 dark:border-slate-800 mb-5 space-y-3">
+            <p id="shopping-schedule-hint" class="text-xs text-slate-500 dark:text-slate-400" aria-live="polite"></p>
             <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
                 <!-- Campo Ricerca -->
                 <div class="relative md:col-span-5">
@@ -593,6 +594,7 @@
                     <textarea id="meal-ingredients" rows="5" placeholder="Un ingrediente per riga:\nPomodori | 4 | Ortofrutta\nPasta | 200 g | Dispensa e Condimenti" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"></textarea>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Formato: prodotto | quantità | reparto. Quantità e reparto sono facoltativi.</p>
                 </div>
+                <label id="meal-repeat-option" class="hidden items-center gap-2 text-sm"><input id="meal-repeat-weekly" type="checkbox"><span>Applica questo pasto a tutte le settimane</span></label>
                 <div class="flex items-center justify-between gap-2 pt-2">
                     <button type="button" id="meal-delete-btn" onclick="deleteCurrentMeal()" class="hidden px-4 py-2.5 text-sm font-medium text-rose-600 bg-rose-50 dark:bg-rose-950/50 rounded-xl cursor-pointer">Elimina</button>
                     <div class="flex items-center justify-end gap-2 flex-1">
@@ -1072,6 +1074,8 @@
             moveCheckedToBottom: true,
             darkMode: false,
             persons: 2,        // 1..4: scala le quantità suggerite
+            shoppingPerWeek: 1,
+            shoppingDays: [], // 0=domenica, 1=lunedì; facoltativi
             mode: 'spesa',     // modalità attiva
             startMode: 'spesa',// schermata iniziale configurabile
             printing: false
@@ -1129,6 +1133,10 @@
                     state.startMode = ['compila', 'spesa', 'menu'].includes(parsedSettings.startMode) ? parsedSettings.startMode : 'spesa';
                     state.mode = state.startMode;
                     state.persons = Math.min(4, Math.max(1, parseInt(parsedSettings.persons) || 2));
+                    state.shoppingPerWeek = Math.min(7, Math.max(0, Number.parseInt(parsedSettings.shoppingPerWeek, 10) || 0));
+                    if (parsedSettings.shoppingPerWeek == null) state.shoppingPerWeek = 1;
+                    state.shoppingDays = normalizeShoppingDays(parsedSettings.shoppingDays);
+                    if (state.shoppingDays.length) state.shoppingPerWeek = state.shoppingDays.length;
                     state.darkMode = parsedSettings.darkMode ?? window.matchMedia('(prefers-color-scheme: dark)').matches;
                 } else {
                     state.darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -1158,7 +1166,9 @@
                     darkMode: state.darkMode,
                     mode: state.mode,
                     startMode: state.startMode,
-                    persons: state.persons
+                    persons: state.persons,
+                    shoppingPerWeek: state.shoppingPerWeek,
+                    shoppingDays: state.shoppingDays
                 }));
             } catch (e) {
                 console.error("Errore salvataggio impostazioni:", e);
@@ -1247,7 +1257,7 @@
             storico: () => history,
             menu: () => menuData,
             note: () => ({ text: document.getElementById('extra-notes').value }),
-            impostazioni: () => ({ seedVersion: SEED_VERSION, persons: state.persons, mode: state.mode, startMode: state.startMode, darkMode: state.darkMode, moveCheckedToBottom: state.moveCheckedToBottom })
+            impostazioni: () => ({ seedVersion: SEED_VERSION, persons: state.persons, mode: state.mode, startMode: state.startMode, darkMode: state.darkMode, moveCheckedToBottom: state.moveCheckedToBottom, shoppingPerWeek: state.shoppingPerWeek, shoppingDays: state.shoppingDays })
         };
         function scheduleServerWrite() {
             clearTimeout(srvTimer);
@@ -1295,6 +1305,9 @@
                 if (i.mode) state.mode = ['compila', 'spesa', 'menu'].includes(i.mode) ? i.mode : 'compila';
                 if (typeof i.darkMode === 'boolean') state.darkMode = i.darkMode;
                 if (typeof i.moveCheckedToBottom === 'boolean') state.moveCheckedToBottom = i.moveCheckedToBottom;
+                if (i.shoppingPerWeek != null) state.shoppingPerWeek = Math.min(7, Math.max(0, Number.parseInt(i.shoppingPerWeek, 10) || 0));
+                if (Array.isArray(i.shoppingDays)) state.shoppingDays = normalizeShoppingDays(i.shoppingDays);
+                if (state.shoppingDays.length) state.shoppingPerWeek = state.shoppingDays.length;
                 document.getElementById('move-checked-bottom').checked = state.moveCheckedToBottom;
             }
             if (render) { applyTheme(); renderApp(); }
@@ -1348,7 +1361,7 @@
         const HAS_FS = typeof window.showSaveFilePicker === 'function';
 
         function buildBackup() {
-            return { app: 'lista-spesa', v: 3, saved: new Date().toISOString(), persons: state.persons, items, history, menu: menuData, extraNotes: document.getElementById('extra-notes').value };
+            return { app: 'lista-spesa', v: 3, saved: new Date().toISOString(), persons: state.persons, shoppingPerWeek: state.shoppingPerWeek, shoppingDays: state.shoppingDays, items, history, menu: menuData, extraNotes: document.getElementById('extra-notes').value };
         }
         function idb(mode, fn) {
             return new Promise((res, rej) => {
@@ -1476,15 +1489,15 @@
 
         function defaultMenuData() {
             return {
-                version: 1,
+                version: 2,
                 people: [{ id: uid('person'), name: 'Persona 1', diet: 'Nessuna', notes: '' }],
-                days: {}
+                days: {}, weeklyTemplate: {}, repeatFrom: ''
             };
         }
 
         function normalizeMenuData(raw) {
             if (!raw || typeof raw !== 'object') return defaultMenuData();
-            const out = { version: 1, people: [], days: {} };
+            const out = { version: 2, people: [], days: {}, weeklyTemplate: {}, repeatFrom: '' };
             if (Array.isArray(raw.people)) {
                 raw.people.forEach((p, index) => {
                     if (!p || !String(p.name || '').trim()) return;
@@ -1498,23 +1511,34 @@
             }
             if (!out.people.length) out.people = defaultMenuData().people;
             const validPeople = new Set(out.people.map(p => p.id));
+            const normalizeMeals = source => (Array.isArray(source) ? source : []).filter(m => m && String(m.title || '').trim()).map(m => {
+                let people = Array.isArray(m.people) ? m.people.map(String).filter(id => validPeople.has(id)) : [];
+                if (!people.length) people = out.people.map(p => p.id);
+                return {
+                    id: String(m.id || uid('meal')),
+                    type: MENU_TYPE_ORDER.includes(m.type) ? m.type : 'Altro',
+                    title: String(m.title).trim(), people,
+                    notes: String(m.notes || ''), ingredients: String(m.ingredients || '')
+                };
+            });
+            const start = raw.repeatFrom || (raw.repeatWeekly ? raw.startDate : '');
+            if (/^\d{4}-\d{2}-\d{2}$/.test(start || '')) out.repeatFrom = start;
+            if (raw.weeklyTemplate && typeof raw.weeklyTemplate === 'object') {
+                for (let weekday = 0; weekday < 7; weekday++) {
+                    const entry = raw.weeklyTemplate[weekday];
+                    if (entry && Array.isArray(entry.meals)) out.weeklyTemplate[weekday] = { meals: normalizeMeals(entry.meals) };
+                }
+            }
             if (raw.days && typeof raw.days === 'object') {
                 Object.keys(raw.days).forEach(date => {
                     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
                     const sourceMeals = raw.days[date] && Array.isArray(raw.days[date].meals) ? raw.days[date].meals : [];
-                    const meals = sourceMeals.filter(m => m && String(m.title || '').trim()).map(m => {
-                        let people = Array.isArray(m.people) ? m.people.map(String).filter(id => validPeople.has(id)) : [];
-                        if (!people.length) people = out.people.map(p => p.id);
-                        return {
-                            id: String(m.id || uid('meal')),
-                            type: MENU_TYPE_ORDER.includes(m.type) ? m.type : 'Altro',
-                            title: String(m.title).trim(),
-                            people,
-                            notes: String(m.notes || ''),
-                            ingredients: String(m.ingredients || '')
-                        };
-                    });
-                    if (meals.length) out.days[date] = { meals };
+                    const meals = normalizeMeals(sourceMeals);
+                    if (raw.repeatWeekly && out.repeatFrom && date >= out.repeatFrom) {
+                        out.weeklyTemplate[new Date(date + 'T12:00:00').getDay()] = { meals };
+                    } else if (meals.length || (raw.weeklyTemplate && Object.prototype.hasOwnProperty.call(raw.days, date))) {
+                        out.days[date] = { meals };
+                    }
                 });
             }
             return out;
@@ -1539,8 +1563,12 @@
         }
 
         function getMenuDay(create) {
-            if (!menuData.days[currentMenuDate] && create) menuData.days[currentMenuDate] = { meals: [] };
-            return menuData.days[currentMenuDate] || { meals: [] };
+            const template = menuData.repeatFrom && currentMenuDate >= menuData.repeatFrom
+                ? menuData.weeklyTemplate[new Date(currentMenuDate + 'T12:00:00').getDay()] : null;
+            if (!menuData.days[currentMenuDate] && create) {
+                menuData.days[currentMenuDate] = { meals: template ? template.meals.map(m => ({ ...m, people: [...m.people] })) : [] };
+            }
+            return menuData.days[currentMenuDate] || template || { meals: [] };
         }
 
         function formatMenuDate(date) {
@@ -1573,7 +1601,8 @@
             const dateInput = document.getElementById('menu-date');
             if (dateInput) dateInput.value = currentMenuDate;
             const dayTitle = document.getElementById('menu-day-title');
-            if (dayTitle) dayTitle.textContent = 'Pasti di ' + formatMenuDate(currentMenuDate);
+            if (dayTitle) dayTitle.textContent = 'Pasti di ' + formatMenuDate(currentMenuDate) +
+                (menuData.repeatFrom && currentMenuDate >= menuData.repeatFrom && menuData.weeklyTemplate[new Date(currentMenuDate + 'T12:00:00').getDay()] ? ' · schema settimanale' : '');
 
             const peopleBox = document.getElementById('menu-people-list');
             peopleBox.innerHTML = '';
@@ -1608,7 +1637,7 @@
                         <button class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-sm font-semibold cursor-pointer" onclick="openMealModal('${meal.id}')">Modifica</button>
                     </div>
                     <p class="text-xs text-blue-700 dark:text-blue-300 mt-2">👥 ${escapeHTML(who)}</p>
-                    ${meal.notes ? `<p class="text-sm text-slate-600 dark:text-slate-300 mt-2">${escapeHTML(meal.notes)}</p>` : ''}
+                    ${meal.notes ? `<p class="text-sm text-slate-600 dark:text-slate-300 mt-2" style="white-space:pre-line">${escapeHTML(meal.notes)}</p>` : ''}
                     <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                         <span class="text-xs text-slate-500 dark:text-slate-400">${ingredientCount} ${ingredientCount === 1 ? 'ingrediente' : 'ingredienti'}</span>
                         <button onclick="addMealIngredientsToShopping('${meal.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-semibold cursor-pointer">Aggiungi alla spesa</button>
@@ -1665,6 +1694,10 @@
                     meal.people = meal.people.filter(pid => pid !== id);
                     if (!meal.people.length) meal.people = remaining.slice();
                 }));
+                Object.values(menuData.weeklyTemplate || {}).forEach(day => day.meals.forEach(meal => {
+                    meal.people = meal.people.filter(pid => pid !== id);
+                    if (!meal.people.length) meal.people = remaining.slice();
+                }));
                 saveMenuData(); renderMenu(); showToast('Persona eliminata');
             });
         }
@@ -1687,6 +1720,11 @@
         function openMealModal(id) {
             const day = getMenuDay(false);
             const meal = id ? day.meals.find(m => m.id === id) : null;
+            const recurring = !!(menuData.repeatFrom && currentMenuDate >= menuData.repeatFrom && menuData.weeklyTemplate[new Date(currentMenuDate + 'T12:00:00').getDay()]);
+            const repeatOption = document.getElementById('meal-repeat-option');
+            repeatOption.classList.toggle('hidden', !recurring);
+            repeatOption.classList.toggle('flex', recurring);
+            document.getElementById('meal-repeat-weekly').checked = recurring && !Object.prototype.hasOwnProperty.call(menuData.days, currentMenuDate);
             document.getElementById('meal-modal-title').textContent = meal ? 'Modifica pasto' : 'Aggiungi pasto';
             document.getElementById('meal-edit-id').value = meal ? meal.id : '';
             document.getElementById('meal-type').value = meal ? meal.type : 'Pranzo';
@@ -1708,7 +1746,9 @@
 
         function saveMealForm(event) {
             event.preventDefault();
-            const day = getMenuDay(true);
+            const weekday = new Date(currentMenuDate + 'T12:00:00').getDay();
+            const repeat = document.getElementById('meal-repeat-weekly').checked && menuData.repeatFrom && currentMenuDate >= menuData.repeatFrom;
+            const day = repeat ? (menuData.weeklyTemplate[weekday] ||= { meals: [] }) : getMenuDay(true);
             const id = document.getElementById('meal-edit-id').value;
             let people = Array.from(document.querySelectorAll('input[name="meal-person"]:checked')).map(e => e.value);
             if (!people.length) people = menuData.people.map(p => p.id);
@@ -1729,13 +1769,14 @@
 
         function deleteCurrentMeal() {
             const id = document.getElementById('meal-edit-id').value;
-            const day = getMenuDay(false);
+            const repeat = document.getElementById('meal-repeat-weekly').checked && menuData.repeatFrom && currentMenuDate >= menuData.repeatFrom;
+            const day = repeat ? menuData.weeklyTemplate[new Date(currentMenuDate + 'T12:00:00').getDay()] : getMenuDay(true);
             const meal = day.meals.find(m => m.id === id);
             if (!meal) return;
             closeMealModal();
-            openConfirmModal('Elimina pasto', `Eliminare “${meal.title}” dal menu del giorno?`, 'Elimina', () => {
+            openConfirmModal('Elimina pasto', `Eliminare “${meal.title}” ${repeat ? 'da tutte le settimane' : 'solo da questo giorno'}?`, 'Elimina', () => {
                 day.meals = day.meals.filter(m => m.id !== id);
-                if (!day.meals.length) delete menuData.days[currentMenuDate];
+                if (!repeat && !day.meals.length && !(menuData.repeatFrom && currentMenuDate >= menuData.repeatFrom)) delete menuData.days[currentMenuDate];
                 saveMenuData(); renderMenu(); showToast('Pasto eliminato');
             });
         }
@@ -1817,7 +1858,26 @@
          * Nulla viene mai riscritto: le statistiche (frequenza, quantità a persona) si ricalcolano dal registro.
          */
         let history = [];
-        const NEXT_SHOP_DAYS = 7;   // si assume una spesa a settimana
+        function normalizeShoppingDays(value) {
+            return Array.isArray(value) ? [...new Set(value.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort((a, b) => a - b) : [];
+        }
+        function daysUntilNextShop(date = new Date()) {
+            if (state.shoppingDays.length) {
+                const today = date.getDay();
+                return Math.min(...state.shoppingDays.map(day => (day - today + 7) % 7));
+            }
+            return state.shoppingPerWeek ? Math.ceil(7 / state.shoppingPerWeek) : 7;
+        }
+        function renderShoppingSchedule() {
+            const hint = document.getElementById('shopping-schedule-hint');
+            if (!hint) return;
+            if (!state.shoppingPerWeek) { hint.textContent = ''; hint.classList.add('hidden'); return; }
+            hint.classList.remove('hidden');
+            const count = state.shoppingPerWeek;
+            const days = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+            const when = state.shoppingDays.length ? state.shoppingDays.map(n => days[n]).join(', ') : 'giorni liberi';
+            hint.textContent = `Spesa indicativa: ${count} ${count === 1 ? 'volta' : 'volte'} a settimana · ${when}. Puoi fare la spesa in qualsiasi giorno.`;
+        }
 
         function loadHistory() {
             try {
@@ -1879,7 +1939,7 @@
                 const st = stats[itemKey(it)];
                 if (!st || st.avgGap === null) return;                  // servono almeno 2 acquisti in date diverse
                 const since = today - dayNum(st.last);
-                if (since + NEXT_SHOP_DAYS >= st.avgGap) {              // sarà da riacquistare entro la prossima spesa
+                if (since + daysUntilNextShop() >= st.avgGap) {        // sarà da riacquistare entro la prossima spesa
                     it.qty = suggestedQty(st, state.persons);
                     it.checked = false;
                     n++;
@@ -2087,6 +2147,7 @@
          */
         function renderApp() {
             updateModeUI();
+            renderShoppingSchedule();
             updateCategoryDropdowns();
             updateStatusButtonsUI();
             updateStats();
@@ -2717,6 +2778,12 @@
                 if (Array.isArray(obj.history)) { history = obj.history.filter(e => e && e.d && e.k && e.q > 0); saveHistory(); }
                 if (obj.menu && typeof obj.menu === 'object') { menuData = normalizeMenuData(obj.menu); saveMenuData(); }
                 if (obj.persons) { state.persons = Math.min(4, Math.max(1, parseInt(obj.persons) || 2)); saveSettings(); }
+                if (obj.shoppingPerWeek != null || Array.isArray(obj.shoppingDays)) {
+                    state.shoppingPerWeek = obj.shoppingPerWeek == null ? 1 : Math.min(7, Math.max(0, Number.parseInt(obj.shoppingPerWeek, 10) || 0));
+                    state.shoppingDays = normalizeShoppingDays(obj.shoppingDays);
+                    if (state.shoppingDays.length) state.shoppingPerWeek = state.shoppingDays.length;
+                    saveSettings();
+                }
             }
             saveItems();
             renderApp();
@@ -3133,7 +3200,7 @@
         <div class="flex items-center justify-between gap-3">
             <div>
                 <h2 id="app-config-title" class="text-xl font-bold flex items-center gap-2">⚙ Configurazione</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.7</span></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Lista della Spesa · versione <span class="num-versione font-semibold">6.3.9</span></p>
             </div>
             <button type="button" onclick="closeAppConfig()" aria-label="Chiudi configurazione" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer">✕</button>
         </div>
@@ -3157,6 +3224,29 @@
                     <option value="4">4 persone</option>
                 </select>
             </label>
+
+            <fieldset class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <legend class="px-1 text-sm font-semibold">Programma della spesa (facoltativo)</legend>
+                <label class="block text-sm">Quante volte a settimana
+                    <select id="config-shopping-frequency" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                        <option value="0">Nessuna programmazione</option>
+                        <option value="1">1 volta</option><option value="2">2 volte</option><option value="3">3 volte</option>
+                        <option value="4">4 volte</option><option value="5">5 volte</option><option value="6">6 volte</option><option value="7">7 volte</option>
+                    </select>
+                </label>
+                <div class="text-sm">Giorni preferiti (opzionali)
+                    <div class="flex flex-wrap gap-x-3 gap-y-2 mt-2">
+                        <label><input type="checkbox" name="config-shopping-day" value="1"> Lun</label>
+                        <label><input type="checkbox" name="config-shopping-day" value="2"> Mar</label>
+                        <label><input type="checkbox" name="config-shopping-day" value="3"> Mer</label>
+                        <label><input type="checkbox" name="config-shopping-day" value="4"> Gio</label>
+                        <label><input type="checkbox" name="config-shopping-day" value="5"> Ven</label>
+                        <label><input type="checkbox" name="config-shopping-day" value="6"> Sab</label>
+                        <label><input type="checkbox" name="config-shopping-day" value="0"> Dom</label>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Se scegli i giorni, il numero di spese si adegua. Puoi sempre fare e concludere la spesa in qualsiasi giorno.</p>
+            </fieldset>
 
             <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 cursor-pointer">
                 <input id="config-move-checked" type="checkbox">
@@ -3218,17 +3308,22 @@
         var iniziale = document.getElementById('config-start-mode');
         var persone = document.getElementById('config-persons');
         var ordine = document.getElementById('config-move-checked');
+        var frequenza = document.getElementById('config-shopping-frequency');
         var installa = document.getElementById('config-install-btn');
         if (iniziale && typeof state !== 'undefined') iniziale.value = state.startMode || 'spesa';
         if (persone && typeof state !== 'undefined') persone.value = String(state.persons || 2);
         if (ordine && typeof state !== 'undefined') ordine.checked = state.moveCheckedToBottom !== false;
+        if (frequenza && typeof state !== 'undefined') frequenza.value = String(state.shoppingPerWeek);
+        document.querySelectorAll('input[name="config-shopping-day"]').forEach(function (el) {
+            el.checked = state.shoppingDays.includes(Number(el.value));
+        });
         if (installa && window.LolloPWA && typeof window.LolloPWA.installata === 'function') {
             var giaInstallata = window.LolloPWA.installata();
             installa.textContent = giaInstallata ? '✓ App già installata' : '📲 Installa app';
             installa.disabled = giaInstallata;
         }
         document.querySelectorAll('.num-versione').forEach(function (el) {
-            el.textContent = self.VERSIONE || '6.3.7';
+            el.textContent = self.VERSIONE || '6.3.9';
         });
     };
 
@@ -3255,10 +3350,16 @@
         var iniziale = document.getElementById('config-start-mode').value;
         var persone = Math.min(4, Math.max(1, parseInt(document.getElementById('config-persons').value, 10) || 2));
         var ordine = document.getElementById('config-move-checked').checked;
+        var frequenza = Number(document.getElementById('config-shopping-frequency').value);
+        var giorni = [...document.querySelectorAll('input[name="config-shopping-day"]:checked')].map(el => Number(el.value));
+        if (frequenza === 0) giorni = [];
+        else if (giorni.length) frequenza = giorni.length;
         state.startMode = ['compila', 'spesa', 'menu'].includes(iniziale) ? iniziale : 'spesa';
         state.mode = state.startMode;
         setPersons(persone);
         state.moveCheckedToBottom = ordine;
+        state.shoppingPerWeek = frequenza;
+        state.shoppingDays = normalizeShoppingDays(giorni);
         var principale = document.getElementById('move-checked-bottom');
         if (principale) principale.checked = ordine;
         saveSettings();
@@ -3275,6 +3376,16 @@
             showToast('Apri il menu del browser e scegli Installa app');
         }
     };
+
+    document.getElementById('config-shopping-frequency').addEventListener('change', function () {
+        document.querySelectorAll('input[name="config-shopping-day"]').forEach(el => { el.checked = false; });
+    });
+    document.querySelectorAll('input[name="config-shopping-day"]').forEach(function (el) {
+        el.addEventListener('change', function () {
+            var count = document.querySelectorAll('input[name="config-shopping-day"]:checked').length;
+            if (count) document.getElementById('config-shopping-frequency').value = String(count);
+        });
+    });
 
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') closeAppConfig();

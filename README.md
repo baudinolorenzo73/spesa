@@ -1,6 +1,8 @@
-# Lista della Spesa v6.3.0
+# Lista della Spesa v6.3.9
 
 Applicazione locale per preparare la lista, usarla durante la spesa, registrare gli acquisti e proporre le quantità future in base allo storico.
+
+In **Config → Programma della spesa** puoi scegliere da una a sette spese a settimana e, se vuoi, i giorni preferiti. La scelta è indicativa: la lista e «Concludi spesa» funzionano sempre. Senza giorni scelti il programma considera intervalli uniformi per i suggerimenti dello storico; senza programmazione usa l'intervallo precedente di sette giorni. I giorni selezionati determinano il numero di spese. Le preferenze sono comprese nel backup completo, nella sincronizzazione Drive e nei dati dell'app nativa.
 
 Funziona come:
 

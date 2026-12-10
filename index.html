@@ -1169,6 +1169,11 @@
                     localStorage.setItem(SEED_KEY, String(SEED_VERSION));
                 }
 
+                // Le quantità numeriche precedenti usavano pz nel selettore, ma non lo salvavano.
+                if (normalizeUnitlessQuantities()) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+                }
+
                 const savedSettings = localStorage.getItem(SETTINGS_KEY);
                 if (savedSettings) {
                     const parsedSettings = JSON.parse(savedSettings);
@@ -1194,6 +1199,7 @@
 
         function saveItems() {
             try {
+                normalizeUnitlessQuantities();
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
             } catch (e) {
                 console.error("Errore salvataggio localStorage:", e);
@@ -1360,6 +1366,7 @@
                 if (state.shoppingDays.length) state.shoppingPerWeek = state.shoppingDays.length;
                 document.getElementById('move-checked-bottom').checked = state.moveCheckedToBottom;
             }
+            if (normalizeUnitlessQuantities()) saveItems();
             if (render) { applyTheme(); renderApp(); }
         }
         function initNative() {
@@ -2166,6 +2173,17 @@
             const m = String(q == null ? '' : q).trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
             return m ? { n: parseFloat(m[1].replace(',', '.')), unit: m[2] } : null;
         }
+        function normalizeUnitlessQuantities() {
+            let changed = false;
+            items.forEach(item => {
+                const parsed = parseQty(item.qty);
+                if (parsed && parsed.n > 0 && !parsed.unit.trim()) {
+                    item.qty = String(item.qty).trim() + ' pz';
+                    changed = true;
+                }
+            });
+            return changed;
+        }
         function shortQty(q) {
             const parsed = parseQty(q);
             if (!parsed) return q || 'q.b.';
@@ -2192,7 +2210,7 @@
                 const u = p.unit.toLowerCase();
                 const step = (u === 'g' || u === 'ml') ? 100 : 1;
                 const n = Math.max(0, Math.round((p.n + dir * step) * 100) / 100);
-                it.qty = n === 0 ? '0' : String(n).replace('.', ',') + (p.unit ? ' ' + (p.unit.toLowerCase() === 'confezioni' ? 'conf' : p.unit) : '');
+                it.qty = n === 0 ? '0' : String(n).replace('.', ',') + ' ' + (p.unit ? (p.unit.toLowerCase() === 'confezioni' ? 'conf' : p.unit) : 'pz');
             }
             if (isZeroQty(it.qty)) it.checked = false;
             saveItems();
@@ -3375,7 +3393,7 @@
             <div class="space-y-3 mt-3 leading-relaxed">
                 <p><strong>Compila:</strong> cerca un prodotto o sceglilo nel catalogo. I comandi sulla riga sono modifica, cancella dal catalogo, nome, −, quantità, +, unità e × per azzerare. L’unità iniziale è pz; puoi scegliere g, kg, ml, l o conf. Cambiare unità su un prodotto a 0 conserva la quantità 0. Tocca la quantità per inserire un numero preciso. Un prodotto a 0 resta nel catalogo ma non entra nella spesa.</p>
                 <p><strong>Spesa:</strong> appaiono solo i prodotti con quantità diversa da 0. Spunta il quadratino quando li prendi; − e + cambiano la quantità, il selettore accanto a + cambia l’unità e × azzera. Premi «Concludi spesa» per registrare i prodotti presi nello storico; quelli non presi restano nella lista.</p>
-                <p><strong>Filtri:</strong> cerca per nome, note o reparto. «Da prendere» mostra solo le voci con quantità positiva non spuntate; «Presi» quelle spuntate. Il pulsante «Ordina prodotti A–Z» sotto il nome di ogni reparto ordina e salva i suoi prodotti; se «Sposta gli articoli presi in fondo» è attivo, i presi restano in fondo. I prodotti con quantità positiva sono verdi e in corsivo. Le quantità sulle righe mostrano solo il numero; l’unità rimane salvata. La barra Compila/Spesa/Menu rimane in alto mentre scorri.</p>
+                <p><strong>Filtri:</strong> cerca per nome, note o reparto. «Da prendere» mostra solo le voci con quantità positiva non spuntate; «Presi» quelle spuntate. Il pulsante «Ordina prodotti A–Z» sotto il nome di ogni reparto ordina e salva i suoi prodotti; se «Sposta gli articoli presi in fondo» è attivo, i presi restano in fondo. I prodotti con quantità positiva sono verdi e in corsivo. Le quantità sulle righe mostrano solo il numero; l’unità pz viene salvata anche senza toccare il selettore. La barra Compila/Spesa/Menu rimane in alto mentre scorri.</p>
                 <p><strong>Menu:</strong> il menu della foto per una persona comincia lunedì 7 dicembre 2026 e si ripete ogni settimana. Prima di quel giorno premi «Vai al primo giorno del menu». Puoi modificare un pasto solo per una data oppure per tutte le settimane. Le note dei pasti non aggiungono alimenti alla spesa; servono ingredienti compilati e il pulsante dedicato. «Menu della foto» ripristina il modello e sostituisce il menu attuale.</p>
                 <p><strong>File:</strong> «Salva lista da comprare» conserva quantità e spunte; «Salva catalogo prodotti» conserva tutti i prodotti; «Salva storico acquisti» conserva gli acquisti. «Salva tutto» comprende anche menu, note e impostazioni. Ogni pulsante Importa corrisponde al suo tipo di file: prima di sostituire la lista scarica un backup.</p>
                 <p><strong>Drive:</strong> nella PWA in Chrome o Edge, collega il tuo account e premi «Sincronizza ora». Viene aggiornata una copia interna e una copia visibile in Il mio Drive. Su un altro dispositivo usa lo stesso account e sincronizza. Nell’APK e nell’EXE usa le esportazioni JSON per trasferire i dati.</p>

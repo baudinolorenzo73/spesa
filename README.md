@@ -1,6 +1,6 @@
 # Lista della Spesa v6.3.18
 
-Aggiornamento correttivo con versione visualizzata invariata: anche in Spesa è disponibile il selettore dell'unità. Stampa, PDF, Excel e DOCX mostrano quantità e unità: le vecchie quantità numeriche senza unità vengono mostrate come pz. Il codice interno APK è 60320; per aggiornare un APK installato serve la stessa firma. La cache PWA cambia per caricare la modifica. Restano incluse le correzioni precedenti al menu, ai backup, all'Aiuto e al logo.
+Aggiornamento correttivo con versione visualizzata invariata: pz è ora registrato automaticamente per le quantità positive che erano salvate senza unità, mantenendo numeri, spunte e unità già scelte. Quando premi + su un vecchio numero senza unità, viene salvato con pz. Anche in Spesa è disponibile il selettore dell'unità. Stampa, PDF, Excel e DOCX mostrano quantità e unità. Il codice interno APK è 60321; per aggiornare un APK installato serve la stessa firma. La cache PWA cambia per caricare la modifica. Restano incluse le correzioni precedenti al menu, ai backup, all'Aiuto e al logo.
 
 Applicazione locale per preparare la lista, usarla durante la spesa, registrare gli acquisti e proporre le quantità future in base allo storico.
 

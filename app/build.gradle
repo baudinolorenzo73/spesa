@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 
 // Versione: passata dai workflow (-PvNome / -PvCodice) leggendo versione.json.
 def vNome = project.findProperty('vNome') ?: '6.3.18'
-def vCodice = (project.findProperty('vCodice') ?: '60320') as int
+def vCodice = (project.findProperty('vCodice') ?: '60321') as int
 
 // Firma di rilascio: letta dalle variabili d'ambiente (segreti di GitHub). Senza, si compila solo l'APK di prova.
 def ksPath = System.getenv('KEYSTORE_PATH')
